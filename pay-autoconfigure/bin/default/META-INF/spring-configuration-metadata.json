@@ -1,0 +1,45 @@
+{
+  "groups": [
+    {
+      "name": "pay",
+      "type": "dev.payspring.autoconfigure.PayProperties",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties"
+    },
+    {
+      "name": "pay.stripe",
+      "type": "dev.payspring.autoconfigure.PayProperties$Stripe",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties",
+      "sourceMethod": "public dev.payspring.autoconfigure.PayProperties.Stripe getStripe() "
+    }
+  ],
+  "properties": [
+    {
+      "name": "pay.auto-webhook-endpoint",
+      "type": "java.lang.Boolean",
+      "description": "Whether to auto-register the default \/pay\/webhooks\/{processor} endpoint.",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties"
+    },
+    {
+      "name": "pay.stripe.api-key",
+      "type": "java.lang.String",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties$Stripe"
+    },
+    {
+      "name": "pay.stripe.enabled",
+      "type": "java.lang.Boolean",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties$Stripe"
+    },
+    {
+      "name": "pay.stripe.webhook-secret",
+      "type": "java.lang.String",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties$Stripe"
+    },
+    {
+      "name": "pay.webhook-path",
+      "type": "java.lang.String",
+      "description": "Base path the webhook controller is mounted under.",
+      "sourceType": "dev.payspring.autoconfigure.PayProperties"
+    }
+  ],
+  "hints": []
+}

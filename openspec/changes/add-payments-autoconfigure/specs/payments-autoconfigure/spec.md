@@ -1,0 +1,101 @@
+## ADDED Requirements
+
+### Requirement: Zero-config wiring from the starter
+Adding `pay-starter` plus `pay.stripe.api-key` and `pay.stripe.webhook-secret`
+SHALL be sufficient to obtain a working `PaymentProcessor`, `PayEventDispatcher`,
+`WebhookIdempotencyGuard`, and the `/pay/webhooks/{processor}` endpoint, with no
+`@Configuration` in the host app.
+
+#### Scenario: Minimal application
+- **WHEN** a Spring Boot app depends on `pay-starter` and sets only the two Stripe properties
+- **THEN** the context starts
+- **AND** a single `PaymentProcessor` bean of type `StripeProcessor` is present
+- **AND** `POST /pay/webhooks/stripe` is mapped
+
+### Requirement: Fail-fast configuration validation
+The autoconfiguration SHALL abort startup with an actionable message when
+`pay.stripe.enabled` is true and `api-key` is blank, or when the webhook endpoint
+is enabled and `webhook-secret` is blank. It SHALL NOT fail later with an NPE.
+
+#### Scenario: Missing API key
+- **WHEN** `pay.stripe.enabled=true` and no `api-key` is set
+- **THEN** context refresh fails with a message naming `pay.stripe.api-key` and how to disable Stripe
+
+#### Scenario: Missing webhook secret
+- **WHEN** the webhook endpoint is enabled and `pay.stripe.webhook-secret` is blank
+- **THEN** context refresh fails with a message naming `pay.stripe.webhook-secret`
+
+### Requirement: Application-provided beans win
+A host-defined `PaymentProcessor`, `SecurityFilterChain`, or `PayEventDispatcher`
+bean SHALL override the autoconfigured one via `@ConditionalOnMissingBean`.
+
+#### Scenario: Custom processor
+- **WHEN** the host app declares its own `PaymentProcessor` bean
+- **THEN** the autoconfigured `StripeProcessor` bean is not created
+
+### Requirement: Webhook endpoint status contract
+The webhook controller SHALL return `404` for an unknown processor name, `400`
+for a failed signature verification, `409` for an already-processed event id,
+`500` when processing fails before or during dispatch, and `200` on success —
+including when a domain `@EventListener` throws.
+
+#### Scenario: Bad signature
+- **WHEN** a request arrives whose signature does not verify
+- **THEN** the response is `400` and no event is dispatched
+
+#### Scenario: Duplicate delivery
+- **WHEN** a provider redelivers an event whose id is already in `pay_webhook_event_log` as processed
+- **THEN** the response is `409` and the dispatcher is not invoked a second time
+
+#### Scenario: Broken domain listener
+- **WHEN** signature and idempotency pass but a host `@EventListener` throws
+- **THEN** the response is still `200`
+- **AND** the error is logged
+- **AND** the event id is marked processed so the provider stops retrying
+
+#### Scenario: Processing failure before dispatch
+- **WHEN** the idempotency guard or entity lookup fails with an unexpected exception
+- **THEN** the response is `500` so the provider retries
+
+### Requirement: Raw body preserved for verification
+The webhook controller SHALL pass the exact received bytes to
+`PaymentProcessor.parseWebhook`. It SHALL NOT deserialize and re-serialize the
+body before signature verification.
+
+#### Scenario: Body integrity
+- **WHEN** a webhook request is received
+- **THEN** the byte sequence handed to `parseWebhook` is identical to the request body
+
+### Requirement: Payments schema shipped in-jar
+The `pay-autoconfigure` jar SHALL contain Flyway migrations under
+`db/migration/pay` creating `pay_customers`, `pay_charges`, `pay_subscriptions`,
+`pay_payment_methods`, `pay_invoices`, and `pay_webhook_event_log` with the full
+SPEC §2.1 column set, correct `ON DELETE` behaviour per §3.1, and a unique index
+on every processor-id column.
+
+#### Scenario: Migration on empty database
+- **WHEN** Flyway runs `db/migration/pay` against an empty PostgreSQL database
+- **THEN** all six tables are created
+- **AND** `pay_webhook_event_log` has a unique index on `(processor, processor_event_id)`
+- **AND** `pay_payment_methods` cascades on customer delete while `pay_charges` restricts it
+
+### Requirement: Billing metrics
+When Micrometer is on the classpath and `pay.metrics.enabled` is not false, the
+autoconfiguration SHALL register `pay.webhooks.received{type,processor}`,
+`pay.webhooks.processing.duration`, `pay.charges.total{status}`, and
+`pay.subscriptions.active`.
+
+#### Scenario: Webhook increments its counter
+- **WHEN** a `payment_intent.succeeded` webhook is processed
+- **THEN** `pay.webhooks.received` with tags `type=CHARGE_SUCCEEDED,processor=stripe` increases by one
+- **AND** `pay.webhooks.processing.duration` records a sample
+
+### Requirement: Stripe health indicator
+When Actuator is present, the autoconfiguration SHALL register a `HealthIndicator`
+that performs a cheap, side-effect-free Stripe read and reports `DOWN` when the
+API key is invalid or Stripe is unreachable, without exposing the key.
+
+#### Scenario: Invalid API key
+- **WHEN** the health endpoint is queried and Stripe returns 401
+- **THEN** the indicator reports `DOWN`
+- **AND** no part of the API key appears in the health details

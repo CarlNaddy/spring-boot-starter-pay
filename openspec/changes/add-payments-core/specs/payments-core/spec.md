@@ -1,0 +1,157 @@
+## ADDED Requirements
+
+### Requirement: No Spring Boot dependency
+The `pay-core` module SHALL depend only on `spring-context`, `spring-data-jpa`
+(API), `jakarta.persistence-api`, `jakarta.validation-api`, and `slf4j-api`. It
+SHALL NOT declare any `org.springframework.boot` dependency.
+
+#### Scenario: Dependency audit
+- **WHEN** the resolved compile and runtime classpath of `pay-core` is inspected
+- **THEN** no artifact with group `org.springframework.boot` is present
+
+### Requirement: Money value type with exact arithmetic
+The system SHALL provide an immutable `Money` type holding an integer minor-unit
+amount and an ISO-4217 `Currency`, supporting `plus`, `minus`, `multiply`,
+`negate`, `allocate`, and sign/zero queries, with no floating-point representation.
+
+#### Scenario: Same-currency addition
+- **WHEN** `Money.of(500, "USD").plus(Money.of(250, "USD"))` is evaluated
+- **THEN** the result equals `Money.of(750, "USD")`
+
+#### Scenario: Cross-currency operation is rejected
+- **WHEN** `Money.of(500, "USD").plus(Money.of(250, "EUR"))` is evaluated
+- **THEN** a `CurrencyMismatchException` is thrown
+
+#### Scenario: Allocation is remainderless
+- **WHEN** `Money.of(1000, "USD").allocate(3)` is evaluated
+- **THEN** the result is `[334, 333, 333]` cents
+- **AND** the parts sum exactly to the original amount
+
+#### Scenario: Unknown currency code
+- **WHEN** `Money.of(100, "XYZ")` is evaluated
+- **THEN** an `IllegalArgumentException` is thrown
+
+### Requirement: Polymorphic customer ownership
+`PayCustomer` SHALL identify its owner by an (`ownerType`, `ownerId`) string pair
+rather than a foreign key to any concrete user entity, and SHALL carry `email`,
+`name`, optional `currency`, and a string-keyed `metadata` map persisted as JSON.
+The pair (`processor`, `processorId`) SHALL be unique.
+
+#### Scenario: Two apps with different user key types
+- **WHEN** one app stores `ownerId` as a UUID string and another as a numeric string
+- **THEN** both persist and look up `PayCustomer` rows without schema change
+
+#### Scenario: Duplicate processor id rejected
+- **WHEN** a second `PayCustomer` is saved with the same `(processor, processorId)`
+- **THEN** the database unique constraint rejects the insert
+
+### Requirement: Charge lifecycle model
+`PayCharge` SHALL represent a charge with a `ChargeStatus` of `REQUIRES_ACTION`,
+`SUCCEEDED`, `FAILED`, `REFUNDED`, or `PARTIALLY_REFUNDED`, an `amount` and
+`amountRefunded` as `Money`, optional `failureCode` / `failureMessage`, an
+optional payment-method reference, and a transient `clientSecret` used only for
+SCA follow-up.
+
+#### Scenario: Partial refund transitions status
+- **WHEN** `applyRefund` is called with less than the full charge amount
+- **THEN** the status becomes `PARTIALLY_REFUNDED`
+- **AND** `amountRefunded` reflects the cumulative refunded total
+
+#### Scenario: Full refund transitions status
+- **WHEN** cumulative refunds reach the charge amount
+- **THEN** the status becomes `REFUNDED`
+
+### Requirement: Subscription lifecycle model
+`PaySubscription` SHALL carry a `SubscriptionStatus` of `TRIALING`, `ACTIVE`,
+`PAST_DUE`, `CANCELED`, `UNPAID`, `INCOMPLETE`, `INCOMPLETE_EXPIRED`, or `PAUSED`,
+plus `priceId`, `quantity`, `currentPeriodStart`, `currentPeriodEnd`,
+`trialEndsAt`, `cancelAtPeriodEnd`, and `endedAt`.
+
+#### Scenario: Cancel at period end
+- **WHEN** a subscription is cancelled with `atPeriodEnd = true`
+- **THEN** `cancelAtPeriodEnd` is `true` and `status` remains `ACTIVE`
+
+#### Scenario: Immediate cancel
+- **WHEN** a subscription is cancelled with `atPeriodEnd = false`
+- **THEN** `status` becomes `CANCELED` and `endedAt` is set
+
+### Requirement: Payment method and invoice models
+The system SHALL provide `PayPaymentMethod` (`type`, `brand`, `last4`,
+`expMonth`, `expYear`, `isDefault`, customer FK) and `PayInvoice` (`status`,
+`amountDue`, `amountPaid`, `hostedInvoiceUrl`, `periodStart`, `periodEnd`,
+customer FK, nullable subscription FK), each with a unique `processorId`.
+
+#### Scenario: Default payment method is singular per customer
+- **WHEN** a second payment method for a customer is marked `isDefault = true`
+- **THEN** the application layer clears the flag on the previous default
+- **AND** at most one row per customer has `isDefault = true`
+
+### Requirement: Webhook idempotency guard
+The system SHALL provide `WebhookIdempotencyGuard` backed by `PayWebhookEventLog`,
+where the unique `(processor, processorEventId)` index is the deduplication key.
+`markReceived` SHALL report "already processed" when the row already exists rather
+than raising an error.
+
+#### Scenario: Duplicate delivery
+- **WHEN** `markReceived` is called twice for the same `(processor, eventId)`
+- **THEN** the first call returns not-yet-processed
+- **AND** the second call reports already-received without throwing
+
+#### Scenario: Concurrent first delivery
+- **WHEN** two threads call `markReceived` for the same new `(processor, eventId)`
+- **THEN** exactly one succeeds as the first writer
+- **AND** the other observes already-received via the caught constraint violation
+
+### Requirement: Processor-agnostic SPI covering the full method table
+`PaymentProcessor` SHALL declare `name`, `createCustomer`, `findOrCreateCustomer`,
+`updateCustomer`, `charge`, `refund`, `subscribe`, `cancelSubscription`,
+`swapPlan`, `createSetupIntent`, `retrievePaymentMethod`, `syncPrice`,
+`listInvoices`, and `parseWebhook`. Mutating calls (`createCustomer`, `charge`,
+`refund`, `subscribe`) SHALL accept a caller-supplied idempotency key.
+
+#### Scenario: Retried application call does not double-charge
+- **WHEN** the same `charge` call is issued twice with the same idempotency key
+- **THEN** the adapter forwards the key to the processor
+- **AND** the processor returns the original charge rather than creating a second
+
+#### Scenario: Consumer never imports a processor SDK type
+- **WHEN** host application code is compiled against `pay-core` only
+- **THEN** every `PaymentProcessor` parameter and return type resolves within
+  `dev.payspring.core.*`
+
+### Requirement: Normalized event vocabulary
+`PayWebhookEvent.Type` SHALL enumerate the full billing-relevant catalog (charge
+succeeded/failed/refunded/disputed, payment-method attached/detached,
+subscription created/updated/canceled/trial-will-end, invoice
+paid/payment-failed/finalized, customer updated/deleted, plus `UNKNOWN`).
+`PayEventDispatcher` SHALL translate each into exactly one of `PayChargeEvent`,
+`PaySubscriptionEvent`, `PayInvoiceEvent`, or `PayPaymentMethodEvent`.
+
+#### Scenario: Unknown event type
+- **WHEN** the dispatcher receives a `PayWebhookEvent` of type `UNKNOWN`
+- **THEN** it logs at debug level and publishes nothing
+
+#### Scenario: Event references an entity not stored locally
+- **WHEN** a subscription webhook names a `processorId` with no local row
+- **THEN** the dispatcher logs a warning and does not throw
+
+### Requirement: Processor-agnostic exception tree
+The system SHALL provide `PayException` as the base, with `PayProcessorException`
+(carrying `processor` and a raw provider error code), `PayCardDeclinedException`,
+`PayInvalidWebhookSignatureException`, `PayCustomerNotFoundException`, and
+`CurrencyMismatchException`. No exception type SHALL expose a provider SDK class
+in its API.
+
+#### Scenario: Card decline surfaces a stable type
+- **WHEN** a `charge` fails because the card was declined
+- **THEN** the caller catches `PayCardDeclinedException`
+- **AND** `getProcessor()` and the raw decline code are available without importing the SDK
+
+### Requirement: One repository per entity, no native concatenated queries
+The system SHALL provide a Spring Data JPA repository interface for each entity,
+exposing the lookups the dispatcher and idempotency guard require. No repository
+SHALL use string-concatenated native SQL.
+
+#### Scenario: Repository query review
+- **WHEN** every `@Query` in `pay-core` is inspected
+- **THEN** all are JPQL or parameterized native queries with bound parameters only

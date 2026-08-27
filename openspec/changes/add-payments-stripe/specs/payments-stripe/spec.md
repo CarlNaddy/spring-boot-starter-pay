@@ -1,0 +1,112 @@
+## ADDED Requirements
+
+### Requirement: SDK isolation
+`com.stripe.*` types SHALL appear only within the `pay-stripe` module. No public
+method signature of `pay-stripe` SHALL expose a Stripe SDK type; all return and
+parameter types SHALL be `pay-core` types.
+
+#### Scenario: API surface review
+- **WHEN** every `public` method of `dev.payspring.stripe.*` is inspected
+- **THEN** no parameter or return type resolves to a `com.stripe.*` class
+
+### Requirement: Full PaymentProcessor implementation against the live SDK
+`StripeProcessor` SHALL implement every `PaymentProcessor` method with a real
+`stripe-java` call as defined in SPEC §4, with no placeholder or stubbed branch.
+
+#### Scenario: Customer → charge → refund lifecycle
+- **WHEN** `createCustomer`, then `charge`, then a full `refund` are invoked
+- **THEN** a Stripe Customer, PaymentIntent, and Refund are created
+- **AND** the returned `PayCharge` ends in status `REFUNDED`
+
+#### Scenario: Subscribe → swap → cancel lifecycle
+- **WHEN** `subscribe`, then `swapPlan`, then `cancelSubscription(atPeriodEnd=false)` are invoked
+- **THEN** the Stripe Subscription is created with `payment_behavior=default_incomplete`, its item price is replaced with prorations, and it is cancelled
+- **AND** the returned `PaySubscription` ends in status `CANCELED` with `endedAt` set
+
+### Requirement: SCA-aware charge result
+When Stripe returns a PaymentIntent requiring additional authentication, `charge`
+SHALL return a `PayCharge` with status `REQUIRES_ACTION` and a populated transient
+`clientSecret`. `charge` SHALL NOT attempt server-side 3-D Secure.
+
+#### Scenario: PaymentIntent needs authentication
+- **WHEN** Stripe responds with PI status `requires_action`
+- **THEN** the returned `PayCharge` has status `REQUIRES_ACTION`
+- **AND** `clientSecret` is non-null
+
+#### Scenario: Card declined
+- **WHEN** Stripe responds with a `card_declined` error
+- **THEN** a `PayCardDeclinedException` is thrown carrying the decline code
+
+### Requirement: Write idempotency
+Every mutating call (`createCustomer`, `charge`, `refund`, `subscribe`) SHALL
+forward the caller-supplied idempotency key to Stripe via `RequestOptions`. Read
+calls SHALL NOT send an idempotency key.
+
+#### Scenario: Repeated charge with the same key
+- **WHEN** `charge` is invoked twice with identical parameters and the same idempotency key
+- **THEN** the second call sends the same `Idempotency-Key` header
+- **AND** Stripe returns the original PaymentIntent rather than creating a second
+
+### Requirement: Webhook signature verification without body mutation
+`StripeWebhookVerifier` SHALL verify the raw request body against the configured
+webhook secret using `Webhook.constructEvent`, and SHALL throw
+`PayInvalidWebhookSignatureException` on failure. The raw body SHALL NOT be
+parsed or re-serialized before verification.
+
+#### Scenario: Valid signature
+- **WHEN** a body with a correct `Stripe-Signature` is verified
+- **THEN** a `com.stripe.model.Event` is returned
+
+#### Scenario: Tampered body
+- **WHEN** the body is altered after the signature was computed
+- **THEN** `PayInvalidWebhookSignatureException` is thrown
+
+#### Scenario: Missing secret
+- **WHEN** the verifier is constructed with a blank webhook secret
+- **THEN** construction fails fast with an actionable exception
+
+### Requirement: Full webhook catalog mapping
+`StripeEventMapper` SHALL map every event type in SPEC §4.4 to a
+`PayWebhookEvent` with the correct normalized `Type` and the object id(s) the
+dispatcher needs. Object-id extraction SHALL fall back to raw-JSON parsing when
+the typed deserializer yields nothing. Unrecognized types SHALL map to
+`Type.UNKNOWN`.
+
+#### Scenario: Newer API version payload
+- **WHEN** an event whose data object the pinned SDK cannot type-deserialize arrives
+- **THEN** the mapper extracts the object `id` from the raw JSON
+- **AND** returns a fully populated `PayWebhookEvent`
+
+#### Scenario: charge.refunded carries the PaymentIntent reference
+- **WHEN** a `charge.refunded` event is mapped
+- **THEN** `rawData` contains the associated PaymentIntent id used by the dispatcher
+
+### Requirement: Exhaustive error translation
+`StripeErrorTranslator` SHALL map `CardException` to
+`PayCardDeclinedException` and `RateLimitException`, `ApiConnectionException`,
+`InvalidRequestException`, `AuthenticationException`, and generic `ApiException`
+to `PayProcessorException` carrying `"stripe"` and the raw provider code. Every
+`catch (StripeException)` in `StripeProcessor` SHALL route through it.
+
+#### Scenario: Rate limit
+- **WHEN** Stripe returns HTTP 429
+- **THEN** a `PayProcessorException` is thrown with `getProcessor() == "stripe"` and the raw code preserved
+
+### Requirement: Consistent owner-metadata encoding
+`StripeIdMapper` SHALL be the single implementation of encoding
+(`ownerType`, `ownerId`) into Stripe customer metadata and reading it back, used
+by customer creation, updates, and webhook customer resolution.
+
+#### Scenario: Round trip
+- **WHEN** a customer is created for `("Team", "42")` and later read back from Stripe metadata
+- **THEN** the decoded owner reference equals `("Team", "42")`
+
+### Requirement: Deterministic tests without secrets
+The `pay-stripe` test suite SHALL pass in CI without any Stripe credentials by
+replaying WireMock fixtures, and SHALL additionally run a live smoke test when
+`STRIPE_TEST_API_KEY` is present. No test SHALL be annotated `@Disabled`.
+
+#### Scenario: Secret-less PR build
+- **WHEN** `./gradlew :pay-stripe:test` runs with no `STRIPE_TEST_API_KEY`
+- **THEN** all fixture-backed tests execute and pass
+- **AND** the live smoke test is skipped via a condition, not disabled
