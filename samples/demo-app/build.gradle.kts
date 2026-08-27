@@ -1,7 +1,8 @@
 plugins {
+    // java-library, jacoco and io.spring.dependency-management come from the
+    // root `subprojects {}` block. maven-publish is intentionally NOT applied —
+    // the sample is never published.
     id("org.springframework.boot")
-    id("io.spring.dependency-management")
-    id("java")
 }
 
 dependencies {

@@ -1,0 +1,31 @@
+# Version catalog.
+#
+# Anything present in the spring-boot-dependencies:3.3.4 BOM (Spring, Jakarta,
+# JUnit, AssertJ, Testcontainers, Flyway, PostgreSQL, Micrometer, Thymeleaf, …)
+# is intentionally NOT pinned here — the BOM governs it. Only libraries absent
+# from the BOM carry an explicit version.
+
+[versions]
+stripe-java = "33.4.0"        # not in the Spring Boot BOM; track the current 33.x line
+wiremock = "3.13.1"           # com.github.tomakehurst -> org.wiremock since 3.x
+lombok = "1.18.34"
+
+[libraries]
+stripe-java = { module = "com.stripe:stripe-java", version.ref = "stripe-java" }
+wiremock = { module = "org.wiremock:wiremock", version.ref = "wiremock" }
+lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
+
+# --- BOM-managed (no version here on purpose) ---
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+assertj-core = { module = "org.assertj:assertj-core" }
+spring-security-test = { module = "org.springframework.security:spring-security-test" }
+testcontainers-bom = { module = "org.testcontainers:testcontainers-bom" }
+testcontainers-junit = { module = "org.testcontainers:junit-jupiter" }
+testcontainers-postgresql = { module = "org.testcontainers:postgresql" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version = "3.3.4" }
+spring-dependency-management = { id = "io.spring.dependency-management", version = "1.1.7" }
+owasp-dependencycheck = { id = "org.owasp.dependencycheck", version = "10.0.4" }
+spotless = { id = "com.diffplug.spotless", version = "6.25.0" }

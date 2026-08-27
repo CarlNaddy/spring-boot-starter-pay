@@ -1,3 +1,18 @@
+/*
+ * Copyright 2026 Carl Naddy
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package dev.payspring.stripe;
 
 import com.stripe.exception.SignatureVerificationException;
@@ -136,7 +151,14 @@ public class StripeProcessor implements PaymentProcessor {
 
             PaySubscription subscription = new PaySubscription(
                     customer, sub.getId(), params.priceId(), params.name(), mapStatus(sub.getStatus()));
-            subscription.setCurrentPeriodEnd(Instant.ofEpochSecond(sub.getCurrentPeriodEnd()));
+            // stripe-java 33.x: the billing period moved from Subscription to its items.
+            if (sub.getItems() != null && sub.getItems().getData() != null
+                    && !sub.getItems().getData().isEmpty()) {
+                Long periodEnd = sub.getItems().getData().get(0).getCurrentPeriodEnd();
+                if (periodEnd != null) {
+                    subscription.setCurrentPeriodEnd(Instant.ofEpochSecond(periodEnd));
+                }
+            }
             if (sub.getTrialEnd() != null) {
                 subscription.setTrialEndsAt(Instant.ofEpochSecond(sub.getTrialEnd()));
             }
@@ -245,7 +267,7 @@ public class StripeProcessor implements PaymentProcessor {
     private String extractObjectId(Event event) {
         return event.getDataObjectDeserializer()
                 .getObject()
-                .map(StripeObject::getId)
+                .map(o -> o instanceof HasId hasId ? hasId.getId() : null)
                 .orElse(null);
     }
 
