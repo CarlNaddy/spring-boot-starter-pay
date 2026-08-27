@@ -11,7 +11,9 @@ Maven Central documented for `1.0`).
 - Secret-aware `pay-stripe` tests: pass `STRIPE_TEST_API_KEY` from repo secrets
   when available (push to `main` / tags), skip the live smoke test otherwise
   (fork PRs run fixtures only).
-- `.github/workflows/publish.yml` — on tag `v*`: publish all six library modules
+- `.github/workflows/publish.yml` — on tag `v*`: publish every library module
+  (`pay-core`, `pay-mail`, `pay-stripe`, `pay-autoconfigure`, `pay-starter`,
+  `pay-auth`, `pay-auth-autoconfigure`, `pay-admin`, `pay-admin-autoconfigure`)
   to **GitHub Packages**; attach `-sources` / `-javadoc`; create a GitHub Release
   with generated notes.
 - `PUBLISHING.md` — the Maven Central path for `1.0.0` (Sonatype namespace

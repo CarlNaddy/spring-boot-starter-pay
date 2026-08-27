@@ -32,5 +32,5 @@
 ## 6. Verify
 - [ ] 6.1 `build.yml` green on a test PR (fixtures only, no secret)
 - [ ] 6.2 `build.yml` green on `main` with the secret (live smoke test runs)
-- [ ] 6.3 A dry-run tag on a fork publishes all six modules to that fork's GitHub Packages with sources + javadoc
+- [ ] 6.3 A dry-run tag on a fork publishes every library module to that fork's GitHub Packages with sources + javadoc
 - [ ] 6.4 `openspec validate --strict` passes

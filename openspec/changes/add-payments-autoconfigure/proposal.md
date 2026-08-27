@@ -14,8 +14,9 @@ and a webhook controller that only handles the happy path and bad signature.
 - **PayStripeAutoConfiguration** — pass timeouts into `StripeProcessor`; fail
   startup when `stripe.enabled` and `api-key` blank, or webhooks enabled and
   `webhook-secret` blank.
-- **PayAutoConfiguration** — also declare the `WebhookIdempotencyGuard` bean and
-  the repositories/entity scan for the new entities.
+- **PayAutoConfiguration** — also declare the `WebhookIdempotencyGuard` bean, the
+  `PaymentProcessorRegistry` bean (built from all `PaymentProcessor` beans +
+  `pay.default-processor`), and the repositories/entity scan for the new entities.
 - **PayWebhookController** — full status contract: `400` bad signature, `409`
   duplicate event id (idempotency), `500` + log on processing exception (provider
   retries), `200` on success **even if a domain `@EventListener` throws** (log,
@@ -37,4 +38,8 @@ and a webhook controller that only handles the happy path and bad signature.
   `pay-autoconfigure/src/main/resources/db/migration/pay/*.sql`,
   `.../AutoConfiguration.imports`, `pay-autoconfigure/build.gradle.kts` (actuator,
   micrometer, flyway, testcontainers), `pay-starter/build.gradle.kts`
-- Depends on `add-payments-core` and `add-payments-stripe`.
+- Depends on `add-payments-core`, `add-payment-processor-registry`, and
+  `add-payments-stripe`.
+- The webhook controller's `dispatch` step is extended by `add-webhook-state-sync`
+  to run the sync writer before publishing events; this change ships the
+  controller with the status contract and a no-op sync seam.

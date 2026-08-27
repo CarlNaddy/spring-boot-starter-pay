@@ -44,13 +44,12 @@
 - [ ] 8.2 Preserve the existing (provider, subject) lookup as the primary match
 - [ ] 8.3 Publish `PayUserRegisteredEvent` only on genuine user creation
 
-## 9. Email abstraction
-- [ ] 9.1 `PayEmail` record: `to`, `subject`, `textBody`, `htmlBody` (nullable)
-- [ ] 9.2 `PayEmailSender` interface: `void send(PayEmail email)`
-- [ ] 9.3 `SmtpPayEmailSender` backed by `JavaMailSender`; sends multipart when `htmlBody` present
-- [ ] 9.4 `LoggingPayEmailSender`: logs subject + text body + any action link at INFO; documented dev-only, real (not mock) no-transport impl
-- [ ] 9.5 `PayMailTemplates`: render plain-text always, Thymeleaf HTML when the templating engine is available; templates `verification.*`, `password-reset.*` under `templates/pay-auth/`
-- [ ] 9.6 Action links built from `pay.auth` base-url + path (`/pay/auth/verify?token=...`)
+## 9. Email (consume `pay-mail`)
+- [ ] 9.1 Add `api(project(":pay-mail"))`; do not define a sender interface here
+- [ ] 9.2 Auth templates `verification.txt`/`.html`, `password-reset.txt`/`.html` under `templates/pay/mail/`, registered with `PayMailTemplates`
+- [ ] 9.3 `PayAuthMailService` (thin) builds the `PayEmail` from a template + model and calls the injected `PayEmailSender`
+- [ ] 9.4 Action links built from `pay.auth.base-url` + path (`/pay/auth/verify?token=...`)
+- [ ] 9.5 `PayEmailVerificationService` / `PayPasswordResetService` depend on `PayAuthMailService`, not on a raw sender
 
 ## 10. Web layer
 - [ ] 10.1 DTOs as records with Bean Validation: `RegisterRequest(@Email email, @Size(min=12) password)`, `PasswordResetRequest(@Email email)`, `PasswordResetConfirm(@NotBlank token, @Size(min=12) newPassword)`, `ChangePasswordRequest(@NotBlank currentPassword, @Size(min=12) newPassword)`

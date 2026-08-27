@@ -23,7 +23,7 @@ Dependency-Check report as downloadable artifacts.
 - **THEN** the run page has a JaCoCo report artifact and a dependency-check report artifact
 
 ### Requirement: Tag-triggered release to GitHub Packages
-Pushing a `v*` tag SHALL publish all six library modules — with `-sources` and
+Pushing a `v*` tag SHALL publish all library modules — with `-sources` and
 `-javadoc` jars and compliant POMs — to GitHub Packages, at the version derived
 from the tag, only after the build job for that commit is green.
 

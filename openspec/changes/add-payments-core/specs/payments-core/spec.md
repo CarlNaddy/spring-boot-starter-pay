@@ -9,10 +9,12 @@ SHALL NOT declare any `org.springframework.boot` dependency.
 - **WHEN** the resolved compile and runtime classpath of `pay-core` is inspected
 - **THEN** no artifact with group `org.springframework.boot` is present
 
-### Requirement: Money value type with exact arithmetic
+### Requirement: Money value type with exact, currency-exponent-aware arithmetic
 The system SHALL provide an immutable `Money` type holding an integer minor-unit
 amount and an ISO-4217 `Currency`, supporting `plus`, `minus`, `multiply`,
-`negate`, `allocate`, and sign/zero queries, with no floating-point representation.
+`negate`, `allocate`, sign/zero queries, `toMajorUnits()`, and `format(Locale)`,
+with no floating-point representation. `toMajorUnits` and `allocate` SHALL respect
+the currency's default fraction digits (0 for JPY, 3 for BHD).
 
 #### Scenario: Same-currency addition
 - **WHEN** `Money.of(500, "USD").plus(Money.of(250, "USD"))` is evaluated
@@ -26,6 +28,10 @@ amount and an ISO-4217 `Currency`, supporting `plus`, `minus`, `multiply`,
 - **WHEN** `Money.of(1000, "USD").allocate(3)` is evaluated
 - **THEN** the result is `[334, 333, 333]` cents
 - **AND** the parts sum exactly to the original amount
+
+#### Scenario: Zero-decimal currency
+- **WHEN** `Money.of(1000, "JPY").toMajorUnits()` is evaluated
+- **THEN** the result is `1000` (not `10.00`)
 
 #### Scenario: Unknown currency code
 - **WHEN** `Money.of(100, "XYZ")` is evaluated
@@ -105,9 +111,10 @@ than raising an error.
 ### Requirement: Processor-agnostic SPI covering the full method table
 `PaymentProcessor` SHALL declare `name`, `createCustomer`, `findOrCreateCustomer`,
 `updateCustomer`, `charge`, `refund`, `subscribe`, `cancelSubscription`,
-`swapPlan`, `createSetupIntent`, `retrievePaymentMethod`, `syncPrice`,
-`listInvoices`, and `parseWebhook`. Mutating calls (`createCustomer`, `charge`,
-`refund`, `subscribe`) SHALL accept a caller-supplied idempotency key.
+`swapPlan`, `resume`, `pause`, `unpause`, `changeQuantity`, `createSetupIntent`,
+`retrievePaymentMethod`, `syncPrice`, `listInvoices`, and `parseWebhook`.
+Mutating calls (`createCustomer`, `charge`, `refund`, `subscribe`) SHALL accept a
+caller-supplied idempotency key.
 
 #### Scenario: Retried application call does not double-charge
 - **WHEN** the same `charge` call is issued twice with the same idempotency key
@@ -119,21 +126,56 @@ than raising an error.
 - **THEN** every `PaymentProcessor` parameter and return type resolves within
   `dev.payspring.core.*`
 
-### Requirement: Normalized event vocabulary
+### Requirement: Every mutating operation persists a local row
+Each mutating `PaymentProcessor` method (`createCustomer`, `charge`, `refund`,
+`subscribe`, `cancelSubscription`, `swapPlan`, `resume`, `pause`, `unpause`,
+`changeQuantity`, `createSetupIntent`) SHALL upsert its entity through the
+`pay-core` repositories and return the managed instance. A caller SHALL NOT need
+to save anything afterwards.
+
+#### Scenario: Subscribe leaves a queryable row
+- **WHEN** `subscribe` returns a `PaySubscription`
+- **THEN** `PaySubscriptionRepository.findByProcessorId(sub.processorId)` is present
+- **AND** it reflects the returned status, price, and period
+
+#### Scenario: Refund updates the stored charge
+- **WHEN** `refund` is called for a persisted `PayCharge`
+- **THEN** the stored row's `amountRefunded` and `status` are updated in place
+
+### Requirement: Subscription state helpers
+`PaySubscription` SHALL expose `onGracePeriod(Instant)`, `onTrial(Instant)`,
+`active()`, and `canceled()` derived predicates, and SHALL support a `PAUSED`
+status.
+
+#### Scenario: Grace period after cancel-at-period-end
+- **WHEN** a subscription has `cancelAtPeriodEnd = true` and `currentPeriodEnd` in the future
+- **THEN** `onGracePeriod(now)` is true and `active()` is true
+
+#### Scenario: Grace period elapsed
+- **WHEN** `currentPeriodEnd` is in the past
+- **THEN** `onGracePeriod(now)` is false
+
+### Requirement: Normalized event vocabulary with a raw escape hatch
 `PayWebhookEvent.Type` SHALL enumerate the full billing-relevant catalog (charge
 succeeded/failed/refunded/disputed, payment-method attached/detached,
 subscription created/updated/canceled/trial-will-end, invoice
 paid/payment-failed/finalized, customer updated/deleted, plus `UNKNOWN`).
-`PayEventDispatcher` SHALL translate each into exactly one of `PayChargeEvent`,
+`PayEventDispatcher` SHALL publish a `PayRawWebhookEvent` for **every** received
+webhook, then translate known types into exactly one of `PayChargeEvent`,
 `PaySubscriptionEvent`, `PayInvoiceEvent`, or `PayPaymentMethodEvent`.
 
-#### Scenario: Unknown event type
+#### Scenario: Raw event always fires
+- **WHEN** any webhook is dispatched, including an `UNKNOWN` type
+- **THEN** a `PayRawWebhookEvent` carrying the processor, raw type string, and payload is published
+
+#### Scenario: Unknown event type publishes no typed event
 - **WHEN** the dispatcher receives a `PayWebhookEvent` of type `UNKNOWN`
-- **THEN** it logs at debug level and publishes nothing
+- **THEN** after the raw event, no `PayChargeEvent`/`PaySubscriptionEvent`/`PayInvoiceEvent`/`PayPaymentMethodEvent` is published
 
 #### Scenario: Event references an entity not stored locally
 - **WHEN** a subscription webhook names a `processorId` with no local row
 - **THEN** the dispatcher logs a warning and does not throw
+- **AND** the state-sync writer (separate change) is responsible for creating the row
 
 ### Requirement: Processor-agnostic exception tree
 The system SHALL provide `PayException` as the base, with `PayProcessorException`

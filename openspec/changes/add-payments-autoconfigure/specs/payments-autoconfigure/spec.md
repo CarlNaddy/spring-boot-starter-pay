@@ -26,12 +26,28 @@ is enabled and `webhook-secret` is blank. It SHALL NOT fail later with an NPE.
 - **THEN** context refresh fails with a message naming `pay.stripe.webhook-secret`
 
 ### Requirement: Application-provided beans win
-A host-defined `PaymentProcessor`, `SecurityFilterChain`, or `PayEventDispatcher`
-bean SHALL override the autoconfigured one via `@ConditionalOnMissingBean`.
+A host-defined `PayEventDispatcher`, `WebhookIdempotencyGuard`, or
+`PaymentProcessorRegistry` bean SHALL override the autoconfigured one via
+`@ConditionalOnMissingBean`. A host-defined processor bean SHALL be additive — it
+joins the registry alongside the built-in ones rather than suppressing them.
 
-#### Scenario: Custom processor
-- **WHEN** the host app declares its own `PaymentProcessor` bean
-- **THEN** the autoconfigured `StripeProcessor` bean is not created
+#### Scenario: Custom processor joins the registry
+- **WHEN** the host app declares its own `PaymentProcessor` bean named `paddlePaymentProcessor`
+- **THEN** both it and the autoconfigured `stripePaymentProcessor` are in the `PaymentProcessorRegistry`
+- **AND** `pay.default-processor` selects which one unqualified operations use
+
+### Requirement: Webhook routing by processor name
+The webhook controller SHALL resolve the target processor from the URL path
+segment via `PaymentProcessorRegistry` and return `404` when no registered
+processor matches.
+
+#### Scenario: Unknown processor path
+- **WHEN** `POST /pay/webhooks/paddle` arrives and no processor named `paddle` is registered
+- **THEN** the response is `404`
+
+#### Scenario: Two processors, correct routing
+- **WHEN** both `stripe` and `fake` processors are registered and `POST /pay/webhooks/fake` arrives
+- **THEN** the `fake` processor's `parseWebhook` handles it
 
 ### Requirement: Webhook endpoint status contract
 The webhook controller SHALL return `404` for an unknown processor name, `400`

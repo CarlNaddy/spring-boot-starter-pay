@@ -10,18 +10,39 @@ parameter types SHALL be `pay-core` types.
 - **THEN** no parameter or return type resolves to a `com.stripe.*` class
 
 ### Requirement: Full PaymentProcessor implementation against the live SDK
-`StripeProcessor` SHALL implement every `PaymentProcessor` method with a real
-`stripe-java` call as defined in SPEC §4, with no placeholder or stubbed branch.
+`StripeProcessor` SHALL implement every `PaymentProcessor` method — including
+`resume`, `pause`, `unpause`, `changeQuantity` — with a real `stripe-java` call as
+defined in SPEC §4, with no placeholder or stubbed branch. Every mutating method
+SHALL persist its entity via `StripeSyncMapper` and return the managed instance.
 
 #### Scenario: Customer → charge → refund lifecycle
 - **WHEN** `createCustomer`, then `charge`, then a full `refund` are invoked
 - **THEN** a Stripe Customer, PaymentIntent, and Refund are created
 - **AND** the returned `PayCharge` ends in status `REFUNDED`
+- **AND** `PayChargeRepository.findByProcessorId(...)` returns that row with the refund applied
 
 #### Scenario: Subscribe → swap → cancel lifecycle
 - **WHEN** `subscribe`, then `swapPlan`, then `cancelSubscription(atPeriodEnd=false)` are invoked
 - **THEN** the Stripe Subscription is created with `payment_behavior=default_incomplete`, its item price is replaced with prorations, and it is cancelled
 - **AND** the returned `PaySubscription` ends in status `CANCELED` with `endedAt` set
+- **AND** the local `PaySubscription` row reflects each step
+
+#### Scenario: Resume within the grace period
+- **WHEN** a subscription with `cancelAtPeriodEnd = true` and a future period end is passed to `resume`
+- **THEN** Stripe is updated with `cancel_at_period_end = false`
+- **AND** the local row's `cancelAtPeriodEnd` becomes false and status stays `ACTIVE`
+
+### Requirement: One mapping via StripeSyncMapper
+`StripeSyncMapper` SHALL be the only place a Stripe `Subscription`, `Charge`/
+`PaymentIntent`, `Invoice`, or `PaymentMethod` is translated into an upsert of the
+corresponding `pay-core` entity. Both the mutating SPI methods and the
+webhook-driven sync path SHALL use it. When the owning `PayCustomer` cannot be
+resolved, it SHALL log and skip rather than throw.
+
+#### Scenario: Webhook and API produce the same row shape
+- **WHEN** a subscription is created via `subscribe` and later updated via a `customer.subscription.updated` webhook
+- **THEN** both writes go through `StripeSyncMapper.upsertSubscription`
+- **AND** the persisted field set is identical in structure
 
 ### Requirement: SCA-aware charge result
 When Stripe returns a PaymentIntent requiring additional authentication, `charge`

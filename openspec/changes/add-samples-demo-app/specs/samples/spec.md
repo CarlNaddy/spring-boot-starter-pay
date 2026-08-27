@@ -15,6 +15,14 @@ published as a library artifact.
 - **WHEN** `./gradlew publishToMavenLocal` runs
 - **THEN** no artifact is produced for `samples:demo-app`
 
+#### Scenario: Credential-free run
+- **WHEN** the app is started with `--spring.profiles.active=demo-fake`
+- **THEN** it boots with `pay.default-processor=fake` and the full journey works with no Stripe keys
+
+#### Scenario: Admin UI reachable
+- **WHEN** the sample is running and a seeded `ROLE_PAY_ADMIN` user signs in
+- **THEN** `/pay/admin` renders the dashboard with the sample's billing data
+
 ### Requirement: Full-journey integration test
 The sample SHALL contain a `@SpringBootTest(webEnvironment=RANDOM_PORT)` test,
 backed by Testcontainers PostgreSQL and a WireMock Stripe stub, covering

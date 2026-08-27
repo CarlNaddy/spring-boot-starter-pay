@@ -36,17 +36,28 @@ declared in `gradle/libs.versions.toml`.
 - **THEN** the build resolves the version managed by the 3.3.4 BOM
 
 ### Requirement: Publishable artifacts with compliant metadata
-Each library module (`pay-core`, `pay-stripe`, `pay-autoconfigure`, `pay-starter`,
-`pay-auth`, `pay-auth-autoconfigure`) SHALL publish a main jar, a `-sources` jar,
-a `-javadoc` jar, and a POM containing name, description, project URL,
-Apache-2.0 license, at least one developer entry, and SCM coordinates. The
+Each library module (`pay-core`, `pay-mail`, `pay-stripe`, `pay-autoconfigure`,
+`pay-starter`, `pay-auth`, `pay-auth-autoconfigure`, `pay-admin`,
+`pay-admin-autoconfigure`) SHALL publish a main jar, a `-sources` jar, a
+`-javadoc` jar, and a POM containing name, description, project URL, Apache-2.0
+license, at least one developer entry, and SCM coordinates. The
 `samples/demo-app` module SHALL NOT be published.
 
 #### Scenario: Publishing to Maven Local
 - **WHEN** `./gradlew publishToMavenLocal` runs
-- **THEN** each of the six library modules produces main, sources, and javadoc jars
+- **THEN** each library module produces main, sources, and javadoc jars
 - **AND** each POM contains all required Maven Central metadata elements
 - **AND** no artifact is produced for `samples:demo-app`
+
+### Requirement: Module set registered up front
+`settings.gradle.kts` SHALL include every module the change pipeline references —
+`pay-mail`, `pay-admin`, and `pay-admin-autoconfigure` included — so later changes
+add only source and dependencies, never new Gradle wiring.
+
+#### Scenario: Empty module builds
+- **WHEN** `bootstrap-build-toolchain` is done but `pay-mail` has no source yet
+- **THEN** `./gradlew :pay-mail:build` succeeds
+- **AND** the module already carries the publish configuration
 
 ### Requirement: Line-coverage gate
 The build SHALL fail if line coverage falls below 80% for `pay-core`,

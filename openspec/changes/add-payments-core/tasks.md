@@ -5,7 +5,8 @@
 - [ ] 1.4 Throw `CurrencyMismatchException` (extends `PayException`) on cross-currency `plus`/`minus`/compare
 - [ ] 1.5 Reject unknown ISO-4217 codes in the factory with `IllegalArgumentException`
 - [ ] 1.6 `equals`/`hashCode`/`toString` (`"USD 12.34"`); JPA-mapped via `@Embeddable` or a `AttributeConverter` pair (`*_cents` BIGINT + `*_currency` VARCHAR(3))
-- [ ] 1.7 Unit tests: arithmetic, allocation sums to original, mismatch throws, rounding
+- [ ] 1.7 Currency-exponent aware: `toMajorUnits()` returns `BigDecimal` scaled to `currency.getDefaultFractionDigits()`; `format(Locale)` for display; `allocate` correct for JPY (0) and BHD (3)
+- [ ] 1.8 Unit tests: arithmetic, allocation sums to original for USD/JPY/BHD, mismatch throws, rounding, `toMajorUnits`/`format`
 
 ## 2. Entities
 - [ ] 2.1 `PayCustomer`: add `email`, `name`, `currency` (nullable), `metadata` (`Map<String,String>` via `@JdbcTypeCode(SqlTypes.JSON)`); keep `ownerType`/`ownerId`/`processor`/`processorId` + unique `(processor, processorId)`
@@ -19,9 +20,16 @@
 
 ## 3. Processor SPI
 - [ ] 3.1 Extend `PaymentProcessor`: `PayCustomer updateCustomer(PayCustomer, CustomerParams)`, `SetupIntentResult createSetupIntent(PayCustomer)`, `PayPaymentMethod retrievePaymentMethod(String processorId)`, `PriceInfo syncPrice(String priceId)`, `List<PayInvoice> listInvoices(PayCustomer)`
-- [ ] 3.2 Add an `IdempotencyKey` param type (or `String idempotencyKey` arg) to `charge`, `refund`, `subscribe`, `createCustomer`; document the deterministic-key contract in Javadoc
-- [ ] 3.3 Define result carriers as records: `SetupIntentResult(String clientSecret, String processorId)`, `PriceInfo(String priceId, Money unitAmount, String interval, String productId)`
-- [ ] 3.4 Param records get Bean Validation annotations (`@NotBlank ownerId`, `@Positive amount`, etc.)
+- [ ] 3.2 Add subscription ops: `PaySubscription resume(PaySubscription)`, `PaySubscription pause(PaySubscription)`, `PaySubscription unpause(PaySubscription)`, `PaySubscription changeQuantity(PaySubscription, long quantity)`
+- [ ] 3.3 Add an `IdempotencyKey` param type (or `String idempotencyKey` arg) to `charge`, `refund`, `subscribe`, `createCustomer`; document the deterministic-key contract in Javadoc
+- [ ] 3.4 Define result carriers as records: `SetupIntentResult(String clientSecret, String processorId)`, `PriceInfo(String priceId, Money unitAmount, String interval, String productId)`
+- [ ] 3.5 Param records get Bean Validation annotations (`@NotBlank ownerId`, `@Positive amount`, etc.)
+- [ ] 3.6 **Persistence contract:** Javadoc on the SPI states that every mutating method upserts and returns a managed entity; add an SPI test-kit assertion (contract test base class) enforcing "after `subscribe`, `repo.findByProcessorId(...)` is present"
+
+## 3a. Subscription helpers
+- [ ] 3a.1 `PaySubscription.onGracePeriod(Instant now)` = `cancelAtPeriodEnd && currentPeriodEnd != null && currentPeriodEnd.isAfter(now)`
+- [ ] 3a.2 `PaySubscription.onTrial(Instant now)`, `active()`, `canceled()` convenience predicates
+- [ ] 3a.3 `PAUSED` status transitions handled in `mapStatus` consumers
 
 ## 4. Webhook idempotency
 - [ ] 4.1 `WebhookIdempotencyGuard` interface: `boolean alreadyProcessed(String processor, String eventId)`, `void markReceived(String processor, String eventId, String type, String payload)`, `void markProcessed(String processor, String eventId)`
@@ -31,8 +39,9 @@
 ## 5. Events
 - [ ] 5.1 Extend `PayWebhookEvent.Type` to the full catalog: add `CHARGE_DISPUTE_CREATED`, `PAYMENT_METHOD_ATTACHED`, `PAYMENT_METHOD_DETACHED`, `INVOICE_PAID`, `INVOICE_PAYMENT_FAILED`, `INVOICE_FINALIZED`, `CUSTOMER_UPDATED`, `CUSTOMER_DELETED`
 - [ ] 5.2 Add `PayInvoiceEvent(source, PayInvoice, PayWebhookEvent.Type)` and `PayPaymentMethodEvent(source, PayPaymentMethod, PayWebhookEvent.Type)` (both extend `ApplicationEvent`)
-- [ ] 5.3 `PayEventDispatcher.dispatch` routes every `Type` to exactly one publish; unknown/unmapped types log at debug and no-op
-- [ ] 5.4 Dispatcher resolves entities via repositories; missing entity logs a warning and does not throw
+- [ ] 5.3 Add `PayRawWebhookEvent(source, String processor, String rawType, String payloadJson, Instant occurredAt)` — always published for every received webhook, before the typed event
+- [ ] 5.4 `PayEventDispatcher.dispatch` publishes `PayRawWebhookEvent` unconditionally, then routes known `Type`s to exactly one typed publish; `UNKNOWN` logs at debug and publishes no typed event
+- [ ] 5.5 Dispatcher resolves entities via repositories; missing entity logs a warning and does not throw (the sync writer in `add-webhook-state-sync` is what creates the row)
 
 ## 6. Exceptions
 - [ ] 6.1 `PayException` (base unchecked) → `PayProcessorException(String processor, String rawCode, String message, Throwable)` 

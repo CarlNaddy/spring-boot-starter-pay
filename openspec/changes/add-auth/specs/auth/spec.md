@@ -117,17 +117,19 @@ publish `PayUserRegisteredEvent`.
 - **WHEN** userinfo contains no email
 - **THEN** an `OAuth2AuthenticationException` is raised asking for the email scope
 
-### Requirement: Pluggable email transport with zero-config dev default
-`pay-auth` SHALL define `PayEmailSender` with two real implementations:
-`SmtpPayEmailSender` (backed by `JavaMailSender`) and `LoggingPayEmailSender`
-(logs the message and any action link at INFO). `LoggingPayEmailSender` SHALL be a
-functioning transport-less implementation suitable for local development, not a
-test mock.
+### Requirement: Auth emails rendered from templates and sent via pay-mail
+`pay-auth` SHALL ship `verification` and `password-reset` templates (plain-text
+plus optional Thymeleaf HTML) and send them through the shared `PayEmailSender`
+from `pay-mail`. It SHALL NOT define its own sender interface or transport.
 
 #### Scenario: No SMTP configured
 - **WHEN** the app sets no `spring.mail.host`
-- **THEN** verification and reset still "send" via `LoggingPayEmailSender`
+- **THEN** verification and reset still "send" via `pay-mail`'s `LoggingPayEmailSender`
 - **AND** the action link appears in the application log at INFO
+
+#### Scenario: Templates carry the action link
+- **WHEN** a verification email is built
+- **THEN** the body contains `pay.auth.base-url` + `/pay/auth/verify?token=<token>`
 
 ### Requirement: Multi-tenant billing owner entities
 `pay-auth` SHALL ship `PayTeam` and `PayTeamMembership` (`role` in `OWNER`,

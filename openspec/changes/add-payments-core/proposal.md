@@ -22,7 +22,22 @@ is locked.
   processorEventId)` is the idempotency key; stores raw `payload`.
 - **PaymentProcessor** — extend the SPI: `createSetupIntent`,
   `retrievePaymentMethod`, `syncPrice`, `listInvoices`, plus an
-  idempotency-key-carrying overload contract for mutating calls.
+  idempotency-key-carrying overload contract for mutating calls. Add subscription
+  operations `resume`, `pause` / `unpause`, and quantity change.
+- **Persistence contract** — every mutating SPI method (`createCustomer`,
+  `charge`, `refund`, `subscribe`, `cancelSubscription`, `swapPlan`, `resume`,
+  `pause`, `createSetupIntent`) upserts its entity via the repositories and
+  returns the managed instance. No caller is expected to `save()` afterwards.
+- **PaySubscription** — add an `onGracePeriod(Instant now)` helper
+  (`cancelAtPeriodEnd && currentPeriodEnd > now`) and `PAUSED` handling.
+- **Raw webhook escape hatch** — `PayEventDispatcher` always also publishes a
+  `PayRawWebhookEvent` (processor, type string, payload) so consumers can react
+  to events the library does not normalize.
+- **Money** — currency-exponent aware: `toMajorUnits()`, `format(Locale)`,
+  `allocate` correct for zero-decimal (JPY) and 3-decimal (BHD) currencies.
+- **Email abstraction is NOT defined here** — `PayEmailSender` / `PayEmail` land
+  in the new `pay-mail` module (`add-billing-notifications`). `pay-core` stays
+  free of mail concerns.
 - **WebhookIdempotencyGuard** — interface + JPA-backed implementation over
   `PayWebhookEventLog`.
 - **Domain events** — keep `PayChargeEvent` / `PaySubscriptionEvent`; add
@@ -43,3 +58,6 @@ is locked.
   (add `hibernate-core` compileOnly for `@JdbcTypeCode`, `jakarta.validation-api`)
 - **BREAKING** for the scaffold's `pay-stripe` and `pay-autoconfigure` — they are
   rebuilt against the new SPI in their own changes.
+- The `PaymentProcessorRegistry` and `FakePaymentProcessor` are split into
+  `add-payment-processor-registry` and `add-fake-processor` (both also in
+  `pay-core`), sequenced immediately after this change.

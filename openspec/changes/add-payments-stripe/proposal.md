@@ -10,8 +10,17 @@ has a partial `StripeProcessor` with a known-fragile webhook id extraction.
   `findOrCreateCustomer`, `updateCustomer`, `charge` (PaymentIntent, `confirm`,
   `off_session`, SCA `REQUIRES_ACTION` + `clientSecret`), `refund`, `subscribe`
   (`payment_behavior=default_incomplete`, trial), `cancelSubscription`,
-  `swapPlan` (proration), `createSetupIntent`, `retrievePaymentMethod`,
-  `syncPrice`, `listInvoices`.
+  `swapPlan` (proration), `resume`, `pause` / `unpause`, `changeQuantity`,
+  `createSetupIntent`, `retrievePaymentMethod`, `syncPrice`, `listInvoices`.
+- **Persist on every mutating call** — `charge`, `subscribe`, `refund`,
+  `cancelSubscription`, `swapPlan`, `resume`, `pause`, `createSetupIntent` upsert
+  their entity via the `pay-core` repositories and return the managed instance
+  (same pattern `createCustomer` already uses). Requires `pay-stripe` to receive
+  the charge/subscription/payment-method/invoice repositories.
+- Add `StripeSyncMapper` — turns a Stripe object (`Subscription`, `Charge`/`PI`,
+  `Invoice`, `PaymentMethod`) into an upsert of the matching `pay-core` entity.
+  Used by both the webhook path (`add-webhook-state-sync`) and the mutating SPI
+  methods so there is one mapping.
 - Pass a deterministic `Idempotency-Key` via `RequestOptions` on every mutating
   call.
 - Extract `StripeWebhookVerifier` — wraps `Webhook.constructEvent`, throws
@@ -31,6 +40,9 @@ has a partial `StripeProcessor` with a known-fragile webhook id extraction.
 ## Impact
 - Affected specs: `payments-stripe` (new)
 - Affected code: all of `pay-stripe/src/main/java/dev/payspring/stripe/**`, new
-  test fixtures under `pay-stripe/src/test/resources/stripe/`,
+  `StripeSyncMapper`, test fixtures under `pay-stripe/src/test/resources/stripe/`,
   `pay-stripe/build.gradle.kts` (WireMock, `stripe-java` via catalog)
-- Depends on `add-payments-core` (extended SPI + exception tree).
+- Depends on `add-payments-core` and `add-payment-processor-registry`.
+- `createCheckoutSession` / `createBillingPortalSession` are added later by
+  `add-stripe-checkout-and-portal`; the webhook-driven sync path is
+  `add-webhook-state-sync`. This change provides the `StripeSyncMapper` both reuse.

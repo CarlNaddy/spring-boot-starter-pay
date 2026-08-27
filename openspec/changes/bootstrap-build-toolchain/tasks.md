@@ -28,6 +28,12 @@
 - [ ] 5.2 Update package declarations and imports in `DemoApplication` and `BillingEventListener`
 - [ ] 5.3 Confirm no other module references `io.paystarter`
 
+## 5a. Register modules added by the parity review
+- [ ] 5a.1 Add `"pay-mail"`, `"pay-admin"`, `"pay-admin-autoconfigure"` to `settings.gradle.kts` `include(...)`
+- [ ] 5a.2 Create each module dir with a minimal `build.gradle.kts` (just `dependencies { }`); the owning change fills it in
+- [ ] 5a.3 Apply the publish + jacoco convention to `pay-mail`; apply publish (no coverage gate) to `pay-admin` / `pay-admin-autoconfigure`
+- [ ] 5a.4 Coverage gate list stays `pay-core`, `pay-stripe`, `pay-auth` (add `pay-mail` if it grows non-trivial logic)
+
 ## 6. Verify
 - [ ] 6.1 `./gradlew build` is green from a clean checkout with only JDK 21 + Docker available
 - [ ] 6.2 `./gradlew publishToMavenLocal` produces main, `-sources`, and `-javadoc` jars for all six library modules and none for `demo-app`

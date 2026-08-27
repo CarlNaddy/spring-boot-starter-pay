@@ -17,8 +17,12 @@ version rationale.
 - Add root conventions: UTF-8, `-parameters`, deprecation/unchecked warnings on,
   `withSourcesJar()` + `withJavadocJar()` for published modules.
 - Configure `maven-publish` with full POM metadata (name, description, URL,
-  Apache-2.0 license, developer, SCM) for the six library modules; exclude
+  Apache-2.0 license, developer, SCM) for every library module; exclude
   `samples:demo-app`.
+- Register the modules the Pay-parity review adds — `pay-mail`, `pay-admin`,
+  `pay-admin-autoconfigure` — in `settings.gradle.kts` with empty build files, so
+  later changes only add dependencies. (Their code lands in
+  `add-billing-notifications` and `add-admin-ui`.)
 - Apply JaCoCo with an 80% line-coverage gate on `pay-core`, `pay-stripe`,
   `pay-auth`, plus an aggregated root report.
 - Apply the OWASP Dependency-Check plugin, report-only for `0.1.x`.

@@ -28,9 +28,10 @@ lockout logic and no mailer.
   password login for OAuth2-only accounts with a clear message.
 - **PayOAuth2UserService** — keep; only auto-link by email when the provider
   marks it verified.
-- **Email abstraction** — `PayEmailSender` interface, `SmtpPayEmailSender`
-  (`JavaMailSender`), `LoggingPayEmailSender` (dev fallback, real transport-less
-  impl); plain-text + Thymeleaf templates under `templates/pay-auth/`.
+- **Email** — consume the shared `pay-mail` module (`PayEmailSender`, `PayEmail`,
+  `PayMailTemplates`) introduced by `add-billing-notifications`; this change only
+  adds the auth templates (`verification`, `password-reset`) under
+  `templates/pay/mail/`. It does **not** define its own sender interface.
 - **Web** — `PayRegistrationController`, `PayEmailVerificationController` (`GET
   /pay/auth/verify`), `PayPasswordResetController` (request/confirm),
   `PayAccountController` (`GET /pay/auth/me`, `POST /pay/auth/change-password`);
@@ -39,8 +40,9 @@ lockout logic and no mailer.
 ## Impact
 - Affected specs: `auth` (new)
 - Affected code: all of `pay-auth/src/main/java/dev/payspring/auth/**`, new
-  `email/`, `web/dto/`, `token/` packages, resources
-  (`templates/pay-auth/`, `common-passwords.txt`), the auth Flyway migration
-  (file shipped from `pay-auth-autoconfigure`, schema defined here),
-  `pay-auth/build.gradle.kts` (spring-tx, thymeleaf, spring-context-support)
-- Independent of the payments changes; the bridge is in `add-auth-autoconfigure`.
+  `web/dto/`, `token/` packages, resources (`templates/pay/mail/`,
+  `common-passwords.txt`), the auth Flyway migration (file shipped from
+  `pay-auth-autoconfigure`, schema defined here), `pay-auth/build.gradle.kts`
+  (`spring-tx`, `api(project(":pay-mail"))`)
+- Depends on `add-billing-notifications` for the `pay-mail` module. Independent of
+  the rest of the payments track; the bridge is in `add-auth-autoconfigure`.

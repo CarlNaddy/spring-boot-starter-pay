@@ -43,18 +43,15 @@ cookies SHALL be issued.
 - **WHEN** a key is configured and the login form requests it
 - **THEN** a persistent `remember-me` cookie is issued
 
-### Requirement: Mail transport selected from Spring configuration
-`PayAuthMailAutoConfiguration` SHALL provide `SmtpPayEmailSender` when
-`spring.mail.host` is set and `LoggingPayEmailSender` otherwise, and SHALL back
-off entirely if the host app defines its own `PayEmailSender`.
+### Requirement: Auth mail service wired on top of pay-mail
+`pay-auth-autoconfigure` SHALL register `PayAuthMailService` when a
+`PayEmailSender` bean is present (supplied by `pay-mail`'s autoconfiguration) and
+SHALL NOT redefine the sender or template beans.
 
-#### Scenario: SMTP configured
-- **WHEN** `spring.mail.host` is present
-- **THEN** the active `PayEmailSender` bean is `SmtpPayEmailSender`
-
-#### Scenario: Host provides its own sender
-- **WHEN** the app declares a `PayEmailSender` bean
-- **THEN** neither built-in sender is registered
+#### Scenario: Sender comes from pay-mail
+- **WHEN** the context starts with `pay-auth-autoconfigure` on the classpath
+- **THEN** exactly one `PayEmailSender` bean exists, contributed by `pay-mail`
+- **AND** `PayAuthMailService` uses it to send verification and reset mail
 
 ### Requirement: Login-attempt events wired
 The autoconfiguration SHALL ensure Spring Security authentication events are

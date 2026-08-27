@@ -16,14 +16,24 @@
 ## 4. Charge & refund
 - [ ] 4.1 `charge` → `PaymentIntent.create` with `customer`, `amount`, `currency`, optional `payment_method`, `confirm=true`, `off_session` when requested, idempotency key
 - [ ] 4.2 Map PI status: `succeeded`→`SUCCEEDED`; `requires_action`/`requires_confirmation`→`REQUIRES_ACTION` (populate transient `clientSecret`); `requires_payment_method`/`canceled`→`FAILED` (populate `failureCode`/`failureMessage` from `last_payment_error`); else `PENDING`-equivalent handling per SPI
-- [ ] 4.3 `refund` → `Refund.create` (full or partial `amount`), idempotency key; call `PayCharge.applyRefund`
-- [ ] 4.4 Wrap every `StripeException` through `StripeErrorTranslator`
+- [ ] 4.3 Persist the `PayCharge` via `StripeSyncMapper` (card brand/last4/exp snapshot, metadata) and return the managed row
+- [ ] 4.4 `refund` → `Refund.create` (full or partial `amount`), idempotency key; `PayCharge.applyRefund` then save
+- [ ] 4.5 Wrap every `StripeException` through `StripeErrorTranslator`
 
 ## 5. Subscription operations
 - [ ] 5.1 `subscribe` → `Subscription.create` with `items=[{price}]`, `payment_behavior=default_incomplete`, `trial_period_days` when set, `default_payment_method` when set, idempotency key
-- [ ] 5.2 Populate `PaySubscription` period start/end, trial end, status via `mapStatus`
-- [ ] 5.3 `cancelSubscription` → `Subscription.update(cancel_at_period_end=true)` when `atPeriodEnd`, else `Subscription.cancel()`
-- [ ] 5.4 `swapPlan` → `Subscription.update` replacing item price with `proration_behavior=create_prorations`
+- [ ] 5.2 Populate + **persist** `PaySubscription` (period start/end, trial end, quantity, status via `mapStatus`) through `StripeSyncMapper`
+- [ ] 5.3 `cancelSubscription` → `Subscription.update(cancel_at_period_end=true)` when `atPeriodEnd`, else `Subscription.cancel()`; upsert local row
+- [ ] 5.4 `swapPlan` → `Subscription.update` replacing item price with `proration_behavior=create_prorations`; upsert
+- [ ] 5.5 `resume` → `Subscription.update(cancel_at_period_end=false)` (grace-period un-cancel); reject if already ended
+- [ ] 5.6 `pause` → `Subscription.update(pause_collection=...)`; `unpause` clears it; map to/from `PAUSED`
+- [ ] 5.7 `changeQuantity` → `Subscription.update` item `quantity` with `proration_behavior=create_prorations`
+
+## 5a. StripeSyncMapper
+- [ ] 5a.1 `upsertSubscription(com.stripe.model.Subscription)` → find-or-create `PaySubscription` by `processorId`, set all mirrored fields, save
+- [ ] 5a.2 `upsertCharge(PaymentIntent | Charge)`, `upsertInvoice(Invoice)`, `upsertPaymentMethod(PaymentMethod)` equivalents
+- [ ] 5a.3 Resolve the owning `PayCustomer` from the Stripe `customer` id; if unknown, log and skip (do not throw)
+- [ ] 5a.4 Every mutating SPI method and the webhook sync path call these — no duplicate mapping logic
 
 ## 6. Card-on-file & price sync
 - [ ] 6.1 `createSetupIntent` → `SetupIntent.create(customer)`; return `SetupIntentResult(clientSecret, id)`

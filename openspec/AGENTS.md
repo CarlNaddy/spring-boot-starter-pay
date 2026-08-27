@@ -48,12 +48,15 @@ Kebab-case, verb-led, stable once created:
 - Never edit `openspec/specs/` directly except during the archive step.
 
 ## Capabilities in this project
-| Capability | Module(s) | Owner change |
+| Capability | Module(s) | Owner change(s) |
 |---|---|---|
 | `build-release` | root build, CI, publishing | `bootstrap-build-toolchain`, `add-ci-and-publishing` |
-| `payments-core` | `pay-core` | `add-payments-core` |
-| `payments-stripe` | `pay-stripe` | `add-payments-stripe` |
-| `payments-autoconfigure` | `pay-autoconfigure`, `pay-starter` | `add-payments-autoconfigure` |
+| `payments-core` | `pay-core` | `add-payments-core`, `add-payment-processor-registry` |
+| `payments-stripe` | `pay-stripe` | `add-payments-stripe`, `add-stripe-checkout-and-portal` |
+| `payments-autoconfigure` | `pay-autoconfigure`, `pay-starter` | `add-payments-autoconfigure`, `add-webhook-state-sync` |
+| `fake-processor` | `pay-core` | `add-fake-processor` |
+| `billing-notifications` | `pay-mail`, `pay-autoconfigure` | `add-billing-notifications` |
 | `auth` | `pay-auth` | `add-auth` |
 | `auth-autoconfigure` | `pay-auth-autoconfigure` | `add-auth-autoconfigure` |
+| `admin-ui` | `pay-admin`, `pay-admin-autoconfigure` | `add-admin-ui` |
 | `samples` | `samples/demo-app` | `add-samples-demo-app` |

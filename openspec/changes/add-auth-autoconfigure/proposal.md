@@ -19,8 +19,9 @@ for the new services, and no migrations for the new columns/tables.
   bad-credentials message (no enumeration); form login + `oauth2Login`; logout
   endpoint (`/pay/auth/logout`); remember-me wired but active only when
   `spring.security.remember-me.key` is set; `@ConditionalOnMissingBean`.
-- **PayAuthMailAutoConfiguration** — `SmtpPayEmailSender` when `spring.mail.host`
-  is set, else `LoggingPayEmailSender`; `@ConditionalOnMissingBean(PayEmailSender)`.
+- **Mail** — the `PayEmailSender` selection (SMTP vs logging) now lives in
+  `pay-mail`'s autoconfiguration (`add-billing-notifications`). This change only
+  wires `PayAuthMailService` and registers the auth templates.
 - **PayCustomerBridgeAutoConfiguration** — keep; verify it uses
   `findOrCreateCustomer` with an idempotency key and `AFTER_COMMIT`.
 - **Migrations** — add `db/migration/pay_auth/V1__create_pay_auth_tables.sql`

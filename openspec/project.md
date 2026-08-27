@@ -41,21 +41,32 @@ a section of that spec.
 
 ## Module layout
 ```
-pay-core                 interfaces + JPA entities + domain events; NO Spring Boot dep
+pay-core                 interfaces, JPA entities, domain events, PaymentProcessorRegistry,
+                         FakePaymentProcessor; NO Spring Boot dep
+  pay-mail               PayEmailSender abstraction + SMTP/logging impls + template rendering
   pay-stripe             StripeProcessor implements PaymentProcessor
-  pay-autoconfigure      @AutoConfiguration, PayProperties, webhook endpoint, metrics, health
+  pay-autoconfigure      @AutoConfiguration, PayProperties, webhook endpoint, processor-state
+                         sync, billing-email listeners, metrics, health
     pay-starter          dependency aggregator that consuming apps depend on
 pay-auth                 PayUser, UserDetailsService, OAuth2UserService, registration/verify/reset/lockout
   pay-auth-autoconfigure SecurityFilterChain defaults, mail autoconfig, PayCustomer bridge
+pay-admin                Thymeleaf admin UI: browse every entity + refund / subscription /
+                         webhook-retry actions
+  pay-admin-autoconfigure mounts the UI at a configurable path, authority-guarded, opt-in
 samples/demo-app         runnable end-to-end example (NOT published)
 ```
 Hard rules:
 - `pay-core` must never depend on Spring Boot (only `spring-context`,
-  `spring-data-jpa`, `jakarta.persistence`).
+  `spring-data-jpa`, `jakarta.persistence`, `jakarta.validation`, `slf4j`).
+- `pay-mail` is depended on by both `pay-auth` and `pay-autoconfigure`; it must
+  not depend on either, nor on Spring Boot autoconfigure.
+- `pay-admin` depends on `pay-core` / `pay-autoconfigure` read models but **not**
+  on `pay-auth` — admin access is a configurable Spring Security authority, so the
+  UI works with any auth mechanism.
 - Consuming application code depends only on `dev.payspring.core.*` /
   `dev.payspring.auth.*` types — never on `com.stripe.*`.
-- The two starters are composable but not coupled: removing either jar leaves the
-  other fully functional.
+- The starters are composable but not coupled: removing any of the auth, admin,
+  or payments jars leaves the rest fully functional.
 
 ## Conventions
 - **Group / version:** `dev.payspring` / `0.1.0-SNAPSHOT`. Base package
@@ -76,7 +87,9 @@ Hard rules:
 - **No stubs:** shipped code contains no `// TODO`, no `@Disabled` tests, no
   mocked-out branches. A feature is either complete or listed under Out of Scope.
 
-## Resolved SPEC open decisions
+## Resolved decisions
+
+### From the SPEC's open questions
 1. **Multi-tenant billing:** ship `PayTeam` / `PayTeamMembership` entities in
    `1.0`. The polymorphic `ownerType`/`ownerId` design already supports team
    billing; the entities are provided but not forced on consumers.
@@ -85,6 +98,48 @@ Hard rules:
 3. **Publishing:** GitHub Packages for the `0.1.x` line; Maven Central (Sonatype
    namespace + GPG signing) is the documented `1.0.0` path.
 4. **Minimum Spring Boot:** 3.3.x only. No 3.2.x compatibility shims.
+
+### From the Pay-parity review (`PAY-PARITY-ASSESSMENT.md`)
+5. **Webhook → local state sync:** IN. Webhooks upsert `PayCharge` /
+   `PaySubscription` / `PayInvoice` / `PayPaymentMethod` from processor data
+   (Pay's `*.sync` pattern). After the first write, the processor is the source
+   of truth for state.
+6. **Persistence ownership:** the SPI persists. `charge`, `subscribe`, `refund`,
+   `createSetupIntent` upsert and return the managed entity, exactly as
+   `createCustomer` already does. Every operation leaves a local row.
+7. **Checkout + Billing Portal:** IN. `createCheckoutSession(mode)` and
+   `createBillingPortalSession(returnUrl)` on the SPI.
+8. **Billing emails:** IN, each individually toggleable — receipt, refund,
+   payment-action-required, subscription-trial-will-end, subscription-renewal.
+   Driven by domain-event listeners in `pay-autoconfigure`, sent via `pay-mail`.
+9. **FakePaymentProcessor:** IN. Ships in `pay-core`; autoconfigured when
+   `pay.default-processor=fake` (or no other processor bean exists). No network;
+   drives the full lifecycle locally so downstream apps can test.
+10. **Multi-processor:** `PaymentProcessorRegistry` designed now (keyed on
+    `PaymentProcessor.name()`). Stripe + Fake ship. Webhook routing is by URL
+    path segment; per-customer selection is `PayCustomer.processor`. Adding
+    Paddle/Braintree later is non-breaking.
+11. **Subscription operations:** add `resume`, `pause` / `unpause`, quantity
+    change, and an `onGracePeriod()` helper for Pay parity.
+12. **Admin UI:** IN. Server-rendered Thymeleaf, own `pay-admin` /
+    `pay-admin-autoconfigure` modules, opt-in dependency, guarded by
+    `pay.admin.required-authority` (default `ROLE_PAY_ADMIN`), no `pay-auth`
+    dependency. v1 actions: refunds, subscription management (cancel/swap/
+    resume/pause), webhook retry. All admin mutations write a
+    `pay_admin_audit_log` row.
+13. **OAuth2:** login only — password auth plus social/OIDC sign-in (`pay-auth`).
+    No self-hosted authorization server in `1.0`.
+
+## Non-Goals for 1.0
+Tracked, deliberately excluded (revisit post-1.0):
+- Additional processors (Paddle, Braintree, PayPal, Lemon Squeezy) — the registry
+  supports them; none are implemented.
+- PDF receipts / invoices.
+- Stripe Connect / marketplace / application fees.
+- Usage-based / metered billing.
+- Multi-currency **conversion** (multi-currency storage is supported).
+- Self-hosted OAuth2 authorization server / JWT resource-server mode.
+- Custom SCA / 3-D Secure UI (delegated to Stripe Checkout / PaymentElement).
 
 ## Testing & CI
 - Coverage: >80% line coverage enforced on `pay-core`, `pay-stripe`, `pay-auth`.

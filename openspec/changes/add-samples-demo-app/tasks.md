@@ -19,8 +19,14 @@
 
 ## 4. Event listeners
 - [ ] 4.1 Keep `BillingEventListener` (charge + subscription)
-- [ ] 4.2 Add handlers for `PayInvoiceEvent` and `PayPaymentMethodEvent`, logging the normalized type
+- [ ] 4.2 Add handlers for `PayInvoiceEvent`, `PayPaymentMethodEvent`, and `PayRawWebhookEvent`, logging the normalized type
 - [ ] 4.3 Javadoc: "this is the entire integration surface — no Stripe types"
+
+## 4a. Admin + checkout + fake mode
+- [ ] 4a.1 Add `implementation(project(":pay-admin-autoconfigure"))`; add `classpath:db/migration/pay_admin` to `spring.flyway.locations`
+- [ ] 4a.2 Seed a `ROLE_PAY_ADMIN` user on startup (dev only) so `/pay/admin` is usable
+- [ ] 4a.3 "Subscribe with Checkout" + "Manage billing" buttons wired to `createCheckoutSession` / `createBillingPortalSession`
+- [ ] 4a.4 `application-demo-fake.yml` with `pay.default-processor=fake`; document `--spring.profiles.active=demo-fake` for a credential-free run
 
 ## 5. End-to-end test
 - [ ] 5.1 `@SpringBootTest(webEnvironment=RANDOM_PORT)` with Testcontainers Postgres + WireMock stubbing Stripe

@@ -7,7 +7,9 @@
 ## 2. Core wiring
 - [ ] 2.1 `PayAutoConfiguration`: `@EntityScan`/`@EnableJpaRepositories` cover the new entities/repos; declare `WebhookIdempotencyGuard` bean (`JpaWebhookIdempotencyGuard`)
 - [ ] 2.2 Keep `PayEventDispatcher` bean; inject the new repositories
-- [ ] 2.3 `PayStripeAutoConfiguration`: construct `StripeProcessor` with timeouts from properties; keep `@ConditionalOnClass(com.stripe.model.Event)` + `@ConditionalOnProperty(pay.stripe.enabled)` + `@ConditionalOnMissingBean(PaymentProcessor.class)`
+- [ ] 2.3 Declare `PaymentProcessorRegistry` bean from `ObjectProvider<PaymentProcessor>` + `pay.default-processor` (defaults to the sole processor when only one bean exists)
+- [ ] 2.4 `PayStripeAutoConfiguration`: construct `StripeProcessor` (with repos + timeouts); keep `@ConditionalOnClass(com.stripe.model.Event)` + `@ConditionalOnProperty(pay.stripe.enabled)`; drop `@ConditionalOnMissingBean(PaymentProcessor.class)` (multiple processors may coexist) — instead `@ConditionalOnMissingBean(name = "stripePaymentProcessor")`
+- [ ] 2.5 Webhook controller resolves the processor via `registry.find(pathSegment)` → `404` when absent
 
 ## 3. Webhook endpoint
 - [ ] 3.1 `PayWebhookController` reads the raw body as `byte[]`/`String` with no pre-parse; path `${pay.webhook-path}/{processorName}`

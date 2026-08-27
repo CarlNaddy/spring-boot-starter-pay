@@ -20,11 +20,10 @@
 - [ ] 3.8 remember-me: `.rememberMe(rm -> rm.key(key))` only when `spring.security.remember-me.key` is present; otherwise omit
 - [ ] 3.9 Ensure an `AuthenticationEventPublisher` is available so `PayLoginAttemptService` receives events
 
-## 4. Mail autoconfig
-- [ ] 4.1 `PayAuthMailAutoConfiguration` `@ConditionalOnMissingBean(PayEmailSender)`
-- [ ] 4.2 `@ConditionalOnProperty("spring.mail.host")` → `SmtpPayEmailSender(JavaMailSender)`
-- [ ] 4.3 Fallback bean (no `spring.mail.host`) → `LoggingPayEmailSender`
-- [ ] 4.4 Provide `PayMailTemplates` bean; use Thymeleaf `TemplateEngine` if present, else text-only
+## 4. Mail wiring (reuse `pay-mail` autoconfig)
+- [ ] 4.1 The `PayEmailSender` / `PayMailTemplates` beans come from `pay-mail`'s own autoconfiguration (`add-billing-notifications`); do not redefine them here
+- [ ] 4.2 Declare only `PayAuthMailService` (`@ConditionalOnBean(PayEmailSender)`) and register the auth templates
+- [ ] 4.3 Confirm `pay-auth-autoconfigure` pulls `pay-mail` transitively via `pay-auth`
 
 ## 5. Customer bridge
 - [ ] 5.1 Keep `PayCustomerBridgeAutoConfiguration` `@ConditionalOnClass(PaymentProcessor)` + `@ConditionalOnBean(PaymentProcessor)`

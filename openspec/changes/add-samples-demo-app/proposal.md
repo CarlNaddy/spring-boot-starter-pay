@@ -6,10 +6,15 @@ and README code samples that are compiled and run in a test so docs cannot drift
 ## What Changes
 - Real Thymeleaf pages: register, login, verify-result, password-reset request +
   confirm, subscribe/manage-plan.
-- A `DemoBillingService` showing the `findOrCreateCustomer` → `subscribe` →
-  `swapPlan` → `cancel` calls using only `pay-core` types.
-- Keep `BillingEventListener`; add invoice + payment-method listeners so every
-  domain event type is demonstrated.
+- A `DemoBillingService` showing `findOrCreateCustomer` → `subscribe` →
+  `swapPlan` → `cancel` **and** the hosted `createCheckoutSession` /
+  `createBillingPortalSession` flows, using only `pay-core` types.
+- Keep `BillingEventListener`; add invoice + payment-method + raw-event listeners
+  so every domain event type is demonstrated.
+- Depend on `pay-admin-autoconfigure`; seed a `ROLE_PAY_ADMIN` user so
+  `/pay/admin` is reachable in the running sample.
+- A `demo-fake` profile that sets `pay.default-processor=fake` so the whole
+  journey runs with no Stripe credentials.
 - `application.yml` for local dev: Testcontainers-less Postgres via
   `spring-boot-docker-compose` **or** documented external Postgres; `LoggingPay
   EmailSender` (no `spring.mail.host`); Stripe test keys from env.
@@ -23,7 +28,9 @@ and README code samples that are compiled and run in a test so docs cannot drift
   `bootstrap-build-toolchain`; whichever lands first does it).
 
 ## Impact
-- Affected specs: `samples` (new)
+- Affected specs: `samples`
 - Affected code: `samples/demo-app/src/main/**` (controllers, templates, service),
-  `samples/demo-app/src/test/**`, `samples/demo-app/build.gradle.kts`
-- Depends on all prior implementation changes.
+  `samples/demo-app/src/test/**`, `samples/demo-app/build.gradle.kts` (adds
+  `pay-admin-autoconfigure`)
+- Depends on all prior implementation changes, including `add-admin-ui`,
+  `add-stripe-checkout-and-portal`, and `add-fake-processor`.

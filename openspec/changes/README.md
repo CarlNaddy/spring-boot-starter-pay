@@ -1,21 +1,33 @@
 # Change pipeline
 
-Derived from `spring-boot-starter-pay-SPEC.md` §10 (Delivery Plan). Each change
-ends in a compiling, tested, mergeable state.
+Derived from `spring-boot-starter-pay-SPEC.md` §10 (Delivery Plan) and the
+Pay-parity review (`openspec/PAY-PARITY-ASSESSMENT.md`). Each change ends in a
+compiling, tested, mergeable state.
 
-| Order | Change | SPEC phase | Depends on |
+## Order & dependencies
+
+| # | Change | SPEC / source | Depends on |
 |---|---|---|---|
 | 1 | `bootstrap-build-toolchain` | §7 (partial) | — |
 | 2 | `add-payments-core` | §10.1 | 1 |
-| 3 | `add-payments-stripe` | §10.2 | 2 |
-| 4 | `add-payments-autoconfigure` | §10.3 | 2, 3 |
-| 5 | `add-auth` | §10.4 | 1 |
-| 6 | `add-auth-autoconfigure` | §10.5 | 5 (bridge also 2) |
-| 7 | `add-samples-demo-app` | §10.6 | 3, 4, 6 |
-| 8 | `add-ci-and-publishing` | §10.7 | 1, 3 |
+| 3 | `add-payment-processor-registry` | parity #10 | 2 |
+| 4 | `add-payments-stripe` | §10.2 | 2, 3 |
+| 5 | `add-fake-processor` | parity #9 | 2, 3 |
+| 6 | `add-payments-autoconfigure` | §10.3 | 3, 4 |
+| 7 | `add-webhook-state-sync` | parity #1 | 4, 6 |
+| 8 | `add-stripe-checkout-and-portal` | parity #3, #4 | 4, 6 |
+| 9 | `add-billing-notifications` | parity #5 | 2, 6 (adds `pay-mail`) |
+| 10 | `add-auth` | §10.4 | 1, 9 (`pay-mail`) |
+| 11 | `add-auth-autoconfigure` | §10.5 | 10 (bridge also 2) |
+| 12 | `add-admin-ui` | parity #12 | 6, 7 |
+| 13 | `add-samples-demo-app` | §10.6 | 4, 6, 7, 8, 11, 12 |
+| 14 | `add-ci-and-publishing` | §10.7 | 1, 4 |
 
-Changes 2–4 (payments) and 5–6 (auth) are two independent tracks; they can be
-built in parallel and only rejoin at change 7.
+**Parallel tracks:** payments (2–8) and auth (10–11) are largely independent and
+rejoin at the sample. `add-billing-notifications` (9) introduces the shared
+`pay-mail` module, so `add-auth` (10) is re-based onto it rather than defining its
+own email abstraction. `add-admin-ui` (12) depends on the sync writer (7) for
+its read models to be current.
 
 ## Toolchain (decided)
 - **Java 21 (LTS)** — SPEC mandate, Spring Boot 3.3.x baseline, LTS, matches
@@ -26,12 +38,23 @@ built in parallel and only rejoin at change 7.
 
 Rationale detail: `bootstrap-build-toolchain/design.md`.
 
-## Resolved SPEC open decisions
-1. Ship `PayTeam` / `PayTeamMembership` (inert unless used) — `add-auth`.
-2. Session cookies default; remember-me opt-in via key — `add-auth-autoconfigure`.
-3. GitHub Packages for `0.1.x`; Maven Central documented for `1.0` —
-   `add-ci-and-publishing`.
-4. Minimum Spring Boot 3.3.x, no 3.2.x — `project.md` / `bootstrap-build-toolchain`.
+## Resolved decisions
+Full list in `openspec/project.md` ("Resolved decisions"). Highlights:
+- Webhook → local-state sync is in; the SPI persists every operation.
+- Checkout Sessions + Billing Portal are in the SPI.
+- Toggleable billing emails via a shared `pay-mail` module.
+- `FakePaymentProcessor` ships in `pay-core`.
+- `PaymentProcessorRegistry` designed now; Stripe + Fake implementations ship.
+- Admin UI is in: server-rendered Thymeleaf, `pay-admin` module, authority-
+  guarded, refund / subscription / webhook-retry actions, audit-logged.
+- OAuth2 = login only (no authorization server).
+
+## New modules introduced
+- `pay-mail` (change 9) — email abstraction + impls + templates
+- `pay-admin`, `pay-admin-autoconfigure` (change 12) — admin UI
+
+`bootstrap-build-toolchain` is updated to register these in `settings.gradle.kts`
+and the publish/coverage conventions.
 
 ## Validation
 Run `openspec validate --strict` for each change before review. Archive with
