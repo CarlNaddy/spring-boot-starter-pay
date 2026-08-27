@@ -15,9 +15,28 @@
  */
 package dev.payspring.core.model;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+
+/**
+ * Inputs for creating a subscription.
+ *
+ * @param name            stable slug for this subscription on the customer
+ *                        ("default", "pro", …)
+ * @param priceId         processor price/plan id
+ * @param trialDays       trial length in days, or {@code null} for no trial
+ * @param quantity        seat/unit count, or {@code null} for 1
+ * @param paymentMethodId processor payment-method id to bill, or {@code null} to
+ *                        use the customer's default
+ */
 public record SubscriptionParams(
-        String name,
-        String priceId,
-        Integer trialDays,
-        String paymentMethodId
-) {}
+        @NotBlank String name,
+        @NotBlank String priceId,
+        @Positive Integer trialDays,
+        @Positive Long quantity,
+        String paymentMethodId) {
+
+    public SubscriptionParams(String name, String priceId) {
+        this(name, priceId, null, null, null);
+    }
+}

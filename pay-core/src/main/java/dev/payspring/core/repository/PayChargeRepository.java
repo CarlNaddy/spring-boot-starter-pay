@@ -16,12 +16,18 @@
 package dev.payspring.core.repository;
 
 import dev.payspring.core.model.PayCharge;
-import org.springframework.data.jpa.repository.JpaRepository;
-
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Spring Data repository for {@link PayCharge}. */
 public interface PayChargeRepository extends JpaRepository<PayCharge, UUID> {
 
     Optional<PayCharge> findByProcessorId(String processorId);
+
+    List<PayCharge> findByCustomer_OwnerTypeAndCustomer_OwnerId(String ownerType, String ownerId);
+
+    List<PayCharge> findByStatusAndCreatedAtAfter(PayCharge.ChargeStatus status, Instant after);
 }

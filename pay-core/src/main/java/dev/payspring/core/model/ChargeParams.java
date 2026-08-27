@@ -15,9 +15,27 @@
  */
 package dev.payspring.core.model;
 
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Inputs for a one-off charge.
+ *
+ * @param amount          amount to charge (required, must be positive)
+ * @param description     statement/description text, or {@code null}
+ * @param paymentMethodId processor payment-method id to charge, or {@code null}
+ *                        to use the customer's default
+ * @param offSession      {@code true} for a merchant-initiated charge with no
+ *                        customer present (affects SCA handling)
+ */
 public record ChargeParams(
-        Money amount,
+        @NotNull Money amount,
         String description,
         String paymentMethodId,
-        boolean offSession
-) {}
+        boolean offSession) {
+
+    public ChargeParams {
+        if (amount != null && !amount.isPositive()) {
+            throw new IllegalArgumentException("charge amount must be positive: " + amount);
+        }
+    }
+}

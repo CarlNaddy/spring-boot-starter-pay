@@ -16,12 +16,12 @@
 package dev.payspring.core.repository;
 
 import dev.payspring.core.model.PayCustomer;
-import org.springframework.data.jpa.repository.JpaRepository;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Spring Data repository for {@link PayCustomer}. */
 public interface PayCustomerRepository extends JpaRepository<PayCustomer, UUID> {
 
     Optional<PayCustomer> findByProcessorAndProcessorId(String processor, String processorId);

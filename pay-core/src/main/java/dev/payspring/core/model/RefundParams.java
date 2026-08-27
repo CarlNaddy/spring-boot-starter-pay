@@ -15,7 +15,17 @@
  */
 package dev.payspring.core.model;
 
-public record RefundParams(
-        Money amount,
-        String reason
-) {}
+/**
+ * Inputs for a refund.
+ *
+ * @param amount amount to refund, or {@code null} for a full refund of the
+ *               remaining charged amount
+ * @param reason optional reason recorded with the processor
+ */
+public record RefundParams(Money amount, String reason) {
+
+    /** A full refund with no stated reason. */
+    public static RefundParams full() {
+        return new RefundParams(null, null);
+    }
+}

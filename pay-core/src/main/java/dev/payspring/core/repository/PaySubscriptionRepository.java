@@ -16,15 +16,19 @@
 package dev.payspring.core.repository;
 
 import dev.payspring.core.model.PaySubscription;
-import org.springframework.data.jpa.repository.JpaRepository;
-
+import dev.payspring.core.model.PaySubscription.SubscriptionStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Spring Data repository for {@link PaySubscription}. */
 public interface PaySubscriptionRepository extends JpaRepository<PaySubscription, UUID> {
 
     Optional<PaySubscription> findByProcessorId(String processorId);
 
     List<PaySubscription> findByCustomer_OwnerTypeAndCustomer_OwnerId(String ownerType, String ownerId);
+
+    /** Count subscriptions in a given status — backs the {@code pay.subscriptions.active} gauge. */
+    long countByStatus(SubscriptionStatus status);
 }

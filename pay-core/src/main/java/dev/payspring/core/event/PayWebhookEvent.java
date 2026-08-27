@@ -22,28 +22,56 @@ import java.util.Map;
  * A processor-agnostic representation of an inbound webhook, after signature
  * verification and parsing by the specific {@code PaymentProcessor} adapter.
  *
- * <p>{@code type} follows a normalized vocabulary (see {@link Type}) rather than
- * each processor's own event name strings, so app code listening to
- * {@link PaySubscriptionEvent} etc. never has to know whether the event
- * originated from Stripe's {@code customer.subscription.deleted} or Paddle's
- * {@code subscription_cancelled}.</p>
+ * <p>{@link Type} is a normalized vocabulary, so application code listening to
+ * {@link PaySubscriptionEvent} etc. never has to know whether the event came from
+ * Stripe's {@code customer.subscription.deleted} or Paddle's
+ * {@code subscription_cancelled}. {@code rawData} carries the id(s) the dispatcher
+ * needs to resolve local entities — use the {@code *_ID} key constants.</p>
+ *
+ * @param processor        processor key, e.g. {@code "stripe"}
+ * @param processorEventId the provider's own event id (idempotency key)
+ * @param type             normalized event type
+ * @param occurredAt       when the provider created the event
+ * @param rawData          extracted id(s), keyed by the constants on this type
  */
 public record PayWebhookEvent(
         String processor,
         String processorEventId,
         Type type,
         Instant occurredAt,
-        Map<String, Object> rawData
-) {
+        Map<String, Object> rawData) {
+
+    public static final String CHARGE_ID = "chargeId";
+    public static final String SUBSCRIPTION_ID = "subscriptionId";
+    public static final String INVOICE_ID = "invoiceId";
+    public static final String PAYMENT_METHOD_ID = "paymentMethodId";
+    public static final String CUSTOMER_ID = "customerId";
+
+    /** The normalized event vocabulary. */
     public enum Type {
         CHARGE_SUCCEEDED,
         CHARGE_FAILED,
         CHARGE_REFUNDED,
+        CHARGE_DISPUTE_CREATED,
+        PAYMENT_METHOD_ATTACHED,
+        PAYMENT_METHOD_DETACHED,
+        PAYMENT_METHOD_UPDATED,
         SUBSCRIPTION_CREATED,
         SUBSCRIPTION_UPDATED,
         SUBSCRIPTION_CANCELED,
         SUBSCRIPTION_TRIAL_WILL_END,
-        PAYMENT_METHOD_UPDATED,
+        INVOICE_PAID,
+        INVOICE_PAYMENT_FAILED,
+        INVOICE_FINALIZED,
+        CUSTOMER_UPDATED,
+        CUSTOMER_DELETED,
+        /** Any provider event we do not normalize; still delivered as {@link PayRawWebhookEvent}. */
         UNKNOWN
+    }
+
+    /** Convenience accessor for a string id in {@code rawData}. */
+    public String id(String key) {
+        Object v = rawData == null ? null : rawData.get(key);
+        return v == null ? null : String.valueOf(v);
     }
 }

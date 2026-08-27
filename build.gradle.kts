@@ -148,7 +148,9 @@ configure(subprojects.filter { it.name in publishedModules }) {
 configure(subprojects.filter { it.name in coverageGatedModules }) {
     tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         dependsOn(tasks.named("test"))
-        onlyIf { !extensions.getByType<SourceSetContainer>()["test"].allSource.isEmpty }
+        // Skip (rather than fail) until the module actually has test sources, so
+        // `./gradlew build` stays green while each feature change adds its tests.
+        onlyIf { !project.the<SourceSetContainer>().getByName("test").allSource.isEmpty }
         violationRules {
             rule {
                 limit {

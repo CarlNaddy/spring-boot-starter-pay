@@ -15,12 +15,13 @@
  */
 package dev.payspring.core.exception;
 
-public class InvalidWebhookException extends RuntimeException {
-    public InvalidWebhookException(String message) {
-        super(message);
-    }
+/**
+ * Raised when two {@code Money} values of different currencies are combined or
+ * compared. Guards against silently adding USD to EUR.
+ */
+public class CurrencyMismatchException extends PayException {
 
-    public InvalidWebhookException(String message, Throwable cause) {
-        super(message, cause);
+    public CurrencyMismatchException(String left, String right) {
+        super("Cannot combine Money of different currencies: " + left + " and " + right);
     }
 }

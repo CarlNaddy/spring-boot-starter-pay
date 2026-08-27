@@ -15,9 +15,16 @@
  */
 package dev.payspring.core.model;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+
+/**
+ * Inputs for creating or updating a processor customer. {@code email} and
+ * {@code name} are optional (some flows create a bare customer first).
+ */
 public record CustomerParams(
-        String ownerType,
-        String ownerId,
-        String email,
-        String name
-) {}
+        @NotBlank String ownerType,
+        @NotBlank String ownerId,
+        @Email String email,
+        String name) {
+}
