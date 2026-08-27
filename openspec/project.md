@@ -155,3 +155,9 @@ In-flight work lives in `openspec/changes/<id>/`. Run `openspec validate --stric
 before requesting review. `openspec/specs/` describes deployed behaviour and is
 currently empty — the repository is a scaffold, so every capability below is an
 open change.
+
+CLI: `npm install -g @fission-ai/openspec@latest` (requires Node.js ≥ 20.19).
+Common commands: `openspec list`, `openspec show <id>`, `openspec validate --strict`,
+`openspec archive <id>`. `openspec init` / `openspec update` (re)generate
+`openspec/AGENTS.md` for your AI tool — treat that file as tool-managed and keep
+project context here in `project.md`.
