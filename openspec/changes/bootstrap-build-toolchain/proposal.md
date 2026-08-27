@@ -12,13 +12,21 @@ version rationale.
   any installed JDK.
 - Bump `io.spring.dependency-management` to `1.1.7`; keep the
   `spring-boot-dependencies:3.3.4` BOM import.
-- Introduce a `gradle/libs.versions.toml` version catalog for Stripe,
-  Testcontainers, WireMock, and test libraries.
+- Introduce a `gradle/libs.versions.toml` version catalog: `stripe-java = "33.x"`
+  (latest 33 line), Testcontainers, WireMock, and test libraries.
+- Add a root `LICENSE` file (Apache-2.0) and a source-header policy (standard
+  Apache short header on every `.java` file, enforced by a `spotless`/`license-gradle`
+  check or a lightweight custom check — report-only for `0.1.x`).
 - Add root conventions: UTF-8, `-parameters`, deprecation/unchecked warnings on,
   `withSourcesJar()` + `withJavadocJar()` for published modules.
-- Configure `maven-publish` with full POM metadata (name, description, URL,
-  Apache-2.0 license, developer, SCM) for every library module; exclude
-  `samples:demo-app`.
+- Configure `maven-publish` with full POM metadata for every library module
+  (exclude `samples:demo-app`):
+  - `name`, `description` per module
+  - `url` = `https://github.com/CarlNaddy/spring-boot-starter-pay`
+  - `licenses` = Apache-2.0
+  - `developers` = Carl Naddy &lt;nadobnykh@gmail.com&gt;
+  - `scm` = `scm:git:https://github.com/CarlNaddy/spring-boot-starter-pay.git`,
+    `connection`/`developerConnection`/`url` set accordingly
 - Register the modules the Pay-parity review adds — `pay-mail`, `pay-admin`,
   `pay-admin-autoconfigure` — in `settings.gradle.kts` with empty build files, so
   later changes only add dependencies. (Their code lands in

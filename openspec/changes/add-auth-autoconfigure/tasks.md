@@ -4,7 +4,7 @@
 - [ ] 1.3 Configuration-metadata descriptions for every property
 
 ## 2. Bean wiring
-- [ ] 2.1 `PayAuthAutoConfiguration` declares: `PayEmailVerificationService`, `PayPasswordResetService`, `PayLoginAttemptService`, plus the existing `PasswordEncoder` / `PayUserDetailsService` / `PayOAuth2UserService` / `PayRegistrationService`
+- [ ] 2.1 `PayAuthAutoConfiguration` declares: `PayEmailVerificationService`, `PayPasswordResetService`, `PayLoginAttemptService`, `PayOAuthLinker`, `PayOidcUserService`, plus the existing `PasswordEncoder` / `PayUserDetailsService` / `PayOAuth2UserService` / `PayRegistrationService`
 - [ ] 2.2 Declare controllers: `PayRegistrationController`, `PayEmailVerificationController`, `PayPasswordResetController`, `PayAccountController`, and the `@RestControllerAdvice`
 - [ ] 2.3 Every bean `@ConditionalOnMissingBean` so a host app can override individually
 - [ ] 2.4 `@EntityScan("dev.payspring.auth.model")` / `@EnableJpaRepositories("dev.payspring.auth.repository")`
@@ -14,10 +14,10 @@
 - [ ] 3.2 `authorizeHttpRequests`: `/pay/webhooks/**` permitAll, `publicPaths` permitAll, `/pay/auth/register`, `/pay/auth/verify`, `/pay/auth/password-reset/**` permitAll, `anyRequest().authenticated()`
 - [ ] 3.3 CSRF: enabled with `CookieCsrfTokenRepository.withHttpOnlyFalse()`, `ignoringRequestMatchers("/pay/webhooks/**")`
 - [ ] 3.4 `formLogin` at `/pay/auth/login`; `logout` at `/pay/auth/logout` clearing the session + cookie
-- [ ] 3.5 `oauth2Login` with `userService(payOAuth2UserService)`
+- [ ] 3.5 `oauth2Login` wiring **both** `userInfoEndpoint().userService(payOAuth2UserService)` (OAuth2 providers) and `userInfoEndpoint().oidcUserService(payOidcUserService)` (OIDC providers)
 - [ ] 3.6 Session fixation protection (`sessionManagement().sessionFixation().changeSessionId()`)
 - [ ] 3.7 Generic failure handler → always "invalid email or password" (or "temporarily locked" for a locked account), never revealing which
-- [ ] 3.8 remember-me: `.rememberMe(rm -> rm.key(key))` only when `spring.security.remember-me.key` is present; otherwise omit
+- [ ] 3.8 remember-me: **hash-based** (`.rememberMe(rm -> rm.key(key))`), no `PersistentTokenRepository` / `persistent_logins` table; enabled only when `spring.security.remember-me.key` is present, otherwise omit the `.rememberMe(...)` call entirely
 - [ ] 3.9 Ensure an `AuthenticationEventPublisher` is available so `PayLoginAttemptService` receives events
 
 ## 4. Mail wiring (reuse `pay-mail` autoconfig)

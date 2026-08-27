@@ -8,7 +8,7 @@
 - [ ] 1.7 `swapPlan` / `cancelSubscription(atPeriodEnd)` / `resume` / `pause` / `unpause` / `changeQuantity` → mutate + persist, matching the real status semantics
 - [ ] 1.8 `createSetupIntent` → `SetupIntentResult("fake_seti_secret_" + n, "fake_seti_" + n)`
 - [ ] 1.9 `retrievePaymentMethod` → persisted `PayPaymentMethod` (`brand="visa"`, `last4="4242"`)
-- [ ] 1.10 `syncPrice` → `PriceInfo(priceId, Money.of(1000,"USD"), "month", "fake_prod")` (or a registered fake price table)
+- [ ] 1.10 `syncPrice` → upsert a `PayPrice` (`unitAmount = Money.of(1000,"USD")`, `interval = MONTH`, `productId = "fake_prod"`, or from a registered fake price table) and return it
 - [ ] 1.11 `listInvoices` → persisted `PayInvoice` rows for the customer
 - [ ] 1.12 `parseWebhook(rawBody, sig)` → parse a `{ "type": "...", "id": "...", "data": {...} }` envelope into a `PayWebhookEvent`; ignore the signature
 

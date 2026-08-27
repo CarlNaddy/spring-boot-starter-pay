@@ -30,10 +30,13 @@ the existing "broken listener must not cause infinite retries" rule.
 - **Alternatives considered:** async sync via a queue — deferred; adds a broker
   dependency. The event log already enables a later async reprocessor.
 
-### Decision: stale-event guard via `occurredAt`
-Providers can deliver out of order. Before writing, compare the event timestamp
-to the last sync marker; drop older events (`SKIPPED_STALE`). Coarser than
-per-field versioning but sufficient and simple.
+### Decision: stale-event guard via a per-entity `lastEventAt` column
+Providers can deliver out of order. Each synced entity gets a nullable
+`lastEventAt` holding the `occurredAt` of the newest processor event already
+reflected in the row. Before writing, if the incoming event is older, drop it
+(`SKIPPED_STALE`); on a write, advance `lastEventAt`. Coarser than per-field
+versioning but sufficient and simple, and it lives on the entity so a single
+`UPDATE` carries it.
 
 ### Decision: `NoOpStateSynchronizer` default
 `pay-autoconfigure` always wires a `PayStateSynchronizer`; if the active
@@ -51,8 +54,11 @@ Map it to clearing the processor link / flagging, not a cascade delete —
   `pay.webhooks.processing.duration` timer will show it — acceptable for v1.
 
 ## Migration Plan
-Adds `synced_at` to `pay_webhook_event_log` (nullable, no backfill needed).
-Lands after `add-payments-stripe` and `add-payments-autoconfigure`.
+Adds `synced_at` to `pay_webhook_event_log` and a nullable `last_event_at` to
+`pay_subscriptions` / `pay_charges` / `pay_invoices` / `pay_payment_methods` /
+`pay_customers` / `pay_prices` (no backfill needed — a null marker means "accept
+the next event"). Lands after `add-payments-stripe` and
+`add-payments-autoconfigure`.
 
 ## Open Questions
 - Whether to expose a manual `POST /pay/admin/webhooks/{id}/resync` — yes, but it

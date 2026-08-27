@@ -3,7 +3,8 @@
 - [ ] 1.2 Helper methods: `isLocked(Instant now)`, `registerFailedLogin(max, duration)`, `clearLoginFailures()`, `startEmailVerification(token, ttl)`, `completeEmailVerification()`, `startPasswordReset(token, ttl)`, `completePasswordReset(hash)`
 - [ ] 1.3 `PayTeam`: `id`, `name`, `@ManyToOne PayUser ownerUser`, `createdAt`
 - [ ] 1.4 `PayTeamMembership`: `@ManyToOne PayTeam`, `@ManyToOne PayUser`, `TeamRole` enum (`OWNER`/`ADMIN`/`MEMBER`), unique `(team_id, user_id)`
-- [ ] 1.5 Javadoc on every entity + non-obvious field
+- [ ] 1.5 UUIDv7 ids (`@UuidGenerator(style = TIME)`) on every auth entity
+- [ ] 1.6 Javadoc on every entity + non-obvious field
 
 ## 2. Token support
 - [ ] 2.1 `SecureTokens.urlSafe(int bytes)` using `SecureRandom` + base64url (no padding); default 32 bytes
@@ -39,10 +40,12 @@
 - [ ] 7.3 Build `UserDetails` with `accountLocked = user.isLocked(now)` and `disabled = requireEmailVerification && !emailVerified`
 - [ ] 7.4 Map `roles` to authorities
 
-## 8. OAuth2 linking
-- [ ] 8.1 Keep `PayOAuth2UserService`; add: only call `linkToExistingAccountByEmail` when the provider's userinfo marks the email verified (`email_verified` for Google/OIDC, always true for GitHub primary verified email); otherwise create a fresh account
-- [ ] 8.2 Preserve the existing (provider, subject) lookup as the primary match
-- [ ] 8.3 Publish `PayUserRegisteredEvent` only on genuine user creation
+## 8. OAuth2 / OIDC linking
+- [ ] 8.1 Extract the shared find-or-link logic into `PayOAuthLinker` (used by both services): (provider, subject) lookup first; link by email only when the email is verified; else create a fresh `PayUser` (`emailVerified=true`) and publish `PayUserRegisteredEvent`
+- [ ] 8.2 `PayOidcUserService extends OidcUserService` — for Google / generic OIDC; read `email` + `email_verified` from the OIDC user info / ID token claims
+- [ ] 8.3 `PayOAuth2UserService extends DefaultOAuth2UserService` — for GitHub and other plain OAuth2; if `email` is absent or `email_verified` unknown, call the provider's email endpoint (GitHub `GET /user/emails`) with the access token to get the verified primary address; fail with `OAuth2AuthenticationException` if none
+- [ ] 8.4 Both return the framework user object unchanged; linking is a side effect
+- [ ] 8.5 `PayUserRegisteredEvent` published only on genuine user creation, from `PayOAuthLinker`
 
 ## 9. Email (consume `pay-mail`)
 - [ ] 9.1 Add `api(project(":pay-mail"))`; do not define a sender interface here

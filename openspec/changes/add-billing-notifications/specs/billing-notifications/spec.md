@@ -5,7 +5,13 @@ The `pay-mail` module SHALL provide `PayEmailSender` with `SmtpPayEmailSender`
 (active when `spring.mail.host` is configured) and `LoggingPayEmailSender`
 (active otherwise). `LoggingPayEmailSender` SHALL be a real transport-less
 implementation that logs subject, body, and links at INFO. A host-defined
-`PayEmailSender` bean SHALL suppress both.
+`PayEmailSender` bean SHALL suppress both. `pay-mail` SHALL NOT place a Spring
+Boot dependency on its consumers' compile classpath (its `@AutoConfiguration`
+uses `compileOnly` `spring-boot-autoconfigure`).
+
+#### Scenario: pay-auth stays Boot-autoconfigure-free
+- **WHEN** `pay-auth` (which depends on `pay-mail`) resolves its compile classpath
+- **THEN** `org.springframework.boot:spring-boot-autoconfigure` is not present on it
 
 #### Scenario: No SMTP configured
 - **WHEN** the app sets no `spring.mail.host`

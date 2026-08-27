@@ -54,7 +54,9 @@ status, and unprocessed/failed webhook count.
 
 #### Scenario: MRR is labelled approximate
 - **WHEN** the dashboard renders MRR
-- **THEN** it is presented as an approximate figure
+- **THEN** it is computed from `PayPrice` amounts joined on active subscriptions, normalised to monthly
+- **AND** it is presented as an approximate figure
+- **AND** subscriptions whose price has no `PayPrice` row are counted and shown as excluded
 
 ### Requirement: Guarded, audited actions
 The UI SHALL support, as POST-only CSRF-protected actions: refund a charge (full

@@ -1,5 +1,6 @@
 ## 1. pay-mail module
-- [ ] 1.1 `pay-mail/build.gradle.kts`: `api("org.slf4j:slf4j-api")`, `compileOnly`/`optional` `org.springframework:spring-context-support`, `org.springframework.boot:spring-boot-starter-mail` types, `org.thymeleaf:thymeleaf`, `org.springframework.boot:spring-boot-autoconfigure` (for the module's own `@AutoConfiguration` only)
+- [ ] 1.1 `pay-mail/build.gradle.kts`: `api("org.slf4j:slf4j-api")`; **`compileOnly`** (not `api`, so nothing is transitive to `pay-auth`) for `org.springframework:spring-context-support`, `org.springframework.boot:spring-boot-autoconfigure` (module's own `@AutoConfiguration` only), `jakarta.mail:jakarta.mail-api`, `org.thymeleaf:thymeleaf`. The host app provides all of these at runtime via its Boot starters.
+- [ ] 1.1a Verify with `./gradlew :pay-auth:dependencies` that adding `pay-mail` does **not** put `spring-boot-autoconfigure` on `pay-auth`'s compile classpath
 - [ ] 1.2 `PayEmail(String to, String subject, String textBody, String htmlBody)` record (htmlBody nullable)
 - [ ] 1.3 `PayEmailSender` interface: `void send(PayEmail email)`
 - [ ] 1.4 `SmtpPayEmailSender(JavaMailSender)` — `MimeMessage` multipart when `htmlBody != null`, else `SimpleMailMessage`

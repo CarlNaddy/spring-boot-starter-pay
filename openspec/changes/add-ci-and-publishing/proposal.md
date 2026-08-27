@@ -16,9 +16,10 @@ Maven Central documented for `1.0`).
   `pay-auth`, `pay-auth-autoconfigure`, `pay-admin`, `pay-admin-autoconfigure`)
   to **GitHub Packages**; attach `-sources` / `-javadoc`; create a GitHub Release
   with generated notes.
-- `PUBLISHING.md` — the Maven Central path for `1.0.0` (Sonatype namespace
-  `dev.payspring`, GPG signing, `central-publishing` plugin), kept as
-  documentation until the `1.0` milestone.
+- `PUBLISHING.md` — GitHub Packages consumer + release instructions for `0.1.x`
+  (repo `github.com/CarlNaddy/spring-boot-starter-pay`), plus the Maven Central
+  path for `1.0.0` (Sonatype namespace `dev.payspring`, GPG signing,
+  `central-publishing` plugin), kept as documentation until the `1.0` milestone.
 - `CONTRIBUTING.md` — build prerequisites (JDK 21, Docker), how to run a single
   test, branch/PR conventions, `openspec` workflow pointer.
 - Dependabot config for Gradle + GitHub Actions.

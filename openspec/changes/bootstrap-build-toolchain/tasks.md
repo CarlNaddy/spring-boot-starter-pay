@@ -7,15 +7,17 @@
 ## 2. Dependency management
 - [ ] 2.1 Bump `io.spring.dependency-management` to `1.1.7` in the root `plugins` block
 - [ ] 2.2 Keep the `spring-boot-dependencies:3.3.4` BOM import in the `subprojects` dependency-management block
-- [ ] 2.3 Create `gradle/libs.versions.toml` with: `stripe-java = 27.2.0`, `testcontainers` (BOM), `wiremock`, `assertj`, `junit-jupiter`, `spring-security-test`
-- [ ] 2.4 Replace hard-coded versions in module build files with catalog references
+- [ ] 2.3 Create `gradle/libs.versions.toml` with: `stripe-java = "33.x"` (pin the current 33 patch), `testcontainers` (BOM), `wiremock`, `assertj`, `junit-jupiter`, `spring-security-test`
+- [ ] 2.4 Replace hard-coded versions in module build files with catalog references (the scaffold's `com.stripe:stripe-java:27.2.0` in `pay-stripe` becomes `libs.stripe.java`)
 
 ## 3. Build conventions
 - [ ] 3.1 In `subprojects`: `tasks.withType<JavaCompile> { options.encoding = "UTF-8"; options.compilerArgs.addAll(listOf("-parameters", "-Xlint:deprecation", "-Xlint:unchecked")) }`
 - [ ] 3.2 Add a helper (extension function or `buildSrc` convention plugin) that applies `java-library` + `maven-publish` + `jacoco` and calls `withSourcesJar()` / `withJavadocJar()`
 - [ ] 3.3 Apply that helper to `pay-core`, `pay-stripe`, `pay-autoconfigure`, `pay-starter`, `pay-auth`, `pay-auth-autoconfigure`
-- [ ] 3.4 Configure `publishing { publications { create<MavenPublication>("maven") { from(components["java"]); pom { name, description, url, licenses(Apache-2.0), developers, scm } } } }`
+- [ ] 3.4 Configure `publishing { publications { create<MavenPublication>("maven") { from(components["java"]); pom { name, description; url = "https://github.com/CarlNaddy/spring-boot-starter-pay"; licenses { Apache-2.0 }; developers { developer { id = "carlnaddy"; name = "Carl Naddy"; email = "nadobnykh@gmail.com" } }; scm { connection = "scm:git:https://github.com/CarlNaddy/spring-boot-starter-pay.git"; developerConnection = "scm:git:ssh://git@github.com/CarlNaddy/spring-boot-starter-pay.git"; url = "https://github.com/CarlNaddy/spring-boot-starter-pay" } } } } }`
 - [ ] 3.5 Do NOT apply the publish helper to `samples:demo-app`
+- [ ] 3.6 Add `LICENSE` (Apache-2.0 full text) at the repo root
+- [ ] 3.7 Add a source-header check (Apache short header on every `.java`); wire as `check`-dependent but non-failing for `0.1.x`, and a `spotlessApply`/`licenseFormat` task to add missing headers
 
 ## 4. Quality gates
 - [ ] 4.1 Apply `jacoco` to all modules; register `jacocoTestReport` (XML + HTML) and wire it to run after `test`

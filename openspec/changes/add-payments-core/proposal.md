@@ -18,12 +18,20 @@ is locked.
 - **PaySubscription** — full `SubscriptionStatus` enum, `currentPeriodStart/End`,
   `cancelAtPeriodEnd`, `trialEndsAt`, `priceId`, `quantity`.
 - **PayInvoice** — new entity.
+- **PayPrice** — new entity: local cache of a processor price
+  (`processor`, `processorId` unique, `productId`, `unitAmount` as `Money`,
+  `interval` (`MONTH`/`YEAR`/`WEEK`/`DAY`/`ONE_TIME`), `intervalCount`,
+  `nickname`, `active`, `syncedAt`). Written by `syncPrice`; read for price
+  display and the admin MRR figure without re-calling the processor.
 - **PayWebhookEventLog** — new entity; unique index on `(processor,
   processorEventId)` is the idempotency key; stores raw `payload`.
+- **Entity ids** — UUIDv7 via Hibernate `@UuidGenerator(style = TIME)` on every
+  entity, for index locality.
 - **PaymentProcessor** — extend the SPI: `createSetupIntent`,
-  `retrievePaymentMethod`, `syncPrice`, `listInvoices`, plus an
-  idempotency-key-carrying overload contract for mutating calls. Add subscription
-  operations `resume`, `pause` / `unpause`, and quantity change.
+  `retrievePaymentMethod`, `syncPrice` (now returns *and persists* a `PayPrice`),
+  `listInvoices`, plus an idempotency-key-carrying overload contract for mutating
+  calls. Add subscription operations `resume`, `pause` / `unpause`, and quantity
+  change.
 - **Persistence contract** — every mutating SPI method (`createCustomer`,
   `charge`, `refund`, `subscribe`, `cancelSubscription`, `swapPlan`, `resume`,
   `pause`, `createSetupIntent`) upserts its entity via the repositories and

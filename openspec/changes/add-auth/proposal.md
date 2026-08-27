@@ -26,8 +26,12 @@ lockout logic and no mailer.
 - **PayUserDetailsService** — enforce `isAccountNonLocked()` (from `lockedUntil`)
   and `isEnabled()` (from `emailVerified` when verification is required); reject
   password login for OAuth2-only accounts with a clear message.
-- **PayOAuth2UserService** — keep; only auto-link by email when the provider
-  marks it verified.
+- **OAuth2 / OIDC user services** — keep `PayOAuth2UserService` for OAuth2
+  providers (GitHub — needs a `/user/emails` call to get the verified primary
+  address) and add `PayOidcUserService extends OidcUserService` for OIDC
+  providers (Google, generic OIDC — `email_verified` comes from the ID token).
+  Both find-or-link a `PayUser`; auto-link by email only when the address is
+  verified.
 - **Email** — consume the shared `pay-mail` module (`PayEmailSender`, `PayEmail`,
   `PayMailTemplates`) introduced by `add-billing-notifications`; this change only
   adds the auth templates (`verification`, `password-reset`) under

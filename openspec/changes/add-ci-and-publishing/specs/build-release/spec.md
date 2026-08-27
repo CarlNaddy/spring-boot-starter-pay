@@ -24,12 +24,13 @@ Dependency-Check report as downloadable artifacts.
 
 ### Requirement: Tag-triggered release to GitHub Packages
 Pushing a `v*` tag SHALL publish all library modules — with `-sources` and
-`-javadoc` jars and compliant POMs — to GitHub Packages, at the version derived
-from the tag, only after the build job for that commit is green.
+`-javadoc` jars and compliant POMs — to GitHub Packages at
+`github.com/CarlNaddy/spring-boot-starter-pay`, at the version derived from the
+tag, only after the build job for that commit is green.
 
 #### Scenario: Releasing 0.1.0
 - **WHEN** tag `v0.1.0` is pushed and its build passed
-- **THEN** `dev.payspring:pay-core:0.1.0` … `dev.payspring:pay-auth-autoconfigure:0.1.0` are available from GitHub Packages
+- **THEN** every `dev.payspring:*:0.1.0` library artifact is available from the repo's GitHub Packages
 - **AND** each has attached sources and javadoc jars
 - **AND** a GitHub Release with generated notes is created
 

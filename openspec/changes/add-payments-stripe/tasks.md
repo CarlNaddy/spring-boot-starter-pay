@@ -1,7 +1,9 @@
 ## 1. Client & configuration
-- [ ] 1.1 `StripeProcessor` takes `apiKey`, `webhookSecret`, connect/read timeouts, and `PayCustomerRepository`
-- [ ] 1.2 Build a shared `RequestOptions` base (api key + timeouts); derive per-call options that add the `Idempotency-Key`
-- [ ] 1.3 Reject a null/blank `apiKey` in the constructor with `IllegalStateException` (fail fast; also enforced by autoconfigure)
+- [ ] 1.1 `StripeProcessor` takes a built `StripeClient`, `webhookSecret`, and the `pay-core` repositories (customer, charge, subscription, payment-method, invoice, price)
+- [ ] 1.2 A `StripeClientFactory` builds the `StripeClient` from `apiKey` + connect/read timeouts (`StripeClient.builder().setApiKey(...).setConnectTimeout(...).setReadTimeout(...)`); pin the Stripe API version explicitly
+- [ ] 1.3 Per-call idempotency via `RequestOptions.builder().setIdempotencyKey(...)` passed to the client method; read calls pass none
+- [ ] 1.4 Reject a null/blank `apiKey` when building the client with `IllegalStateException` (fail fast; also enforced by autoconfigure)
+- [ ] 1.5 All SDK calls go through the instance client (`stripeClient.customers()`, `.paymentIntents()`, `.subscriptions()`, `.refunds()`, `.prices()`, `.invoices()`, `.setupIntents()`, `.checkout().sessions()`, `.billingPortal().sessions()`); no `com.stripe.Stripe.*` static mutation anywhere
 
 ## 2. StripeIdMapper
 - [ ] 2.1 `encode(ownerType, ownerId) -> Map<String,String>` producing `{ownerType, ownerId}` metadata
@@ -31,15 +33,16 @@
 
 ## 5a. StripeSyncMapper
 - [ ] 5a.1 `upsertSubscription(com.stripe.model.Subscription)` → find-or-create `PaySubscription` by `processorId`, set all mirrored fields, save
-- [ ] 5a.2 `upsertCharge(PaymentIntent | Charge)`, `upsertInvoice(Invoice)`, `upsertPaymentMethod(PaymentMethod)` equivalents
+- [ ] 5a.2 `upsertCharge(PaymentIntent | Charge)`, `upsertInvoice(Invoice)`, `upsertPaymentMethod(PaymentMethod)`, `upsertPrice(Price)` equivalents
 - [ ] 5a.3 Resolve the owning `PayCustomer` from the Stripe `customer` id; if unknown, log and skip (do not throw)
-- [ ] 5a.4 Every mutating SPI method and the webhook sync path call these — no duplicate mapping logic
+- [ ] 5a.4 On update, set the entity's `lastEventAt` from the source event time so the sync writer's stale-guard has a marker
+- [ ] 5a.5 Every mutating SPI method and the webhook sync path call these — no duplicate mapping logic
 
 ## 6. Card-on-file & price sync
-- [ ] 6.1 `createSetupIntent` → `SetupIntent.create(customer)`; return `SetupIntentResult(clientSecret, id)`
-- [ ] 6.2 `retrievePaymentMethod` → `PaymentMethod.retrieve`; map to `PayPaymentMethod` (type/brand/last4/exp)
-- [ ] 6.3 `syncPrice` → `Price.retrieve`; return `PriceInfo(priceId, unitAmount as Money, interval, productId)`
-- [ ] 6.4 `listInvoices` → `Invoice.list(customer=...)`; map to `List<PayInvoice>`
+- [ ] 6.1 `createSetupIntent` → `stripeClient.setupIntents().create(...)`; return `SetupIntentResult(clientSecret, id)`
+- [ ] 6.2 `retrievePaymentMethod` → `stripeClient.paymentMethods().retrieve(...)`; upsert `PayPaymentMethod` (type/brand/last4/exp)
+- [ ] 6.3 `syncPrice` → `stripeClient.prices().retrieve(...)` (expand `product`); upsert a `PayPrice` (unitAmount as `Money`, interval, intervalCount, productId, nickname, active) via `StripeSyncMapper`; return the managed entity
+- [ ] 6.4 `listInvoices` → `stripeClient.invoices().list(...)`; upsert `List<PayInvoice>`
 
 ## 7. StripeWebhookVerifier
 - [ ] 7.1 Constructor takes `webhookSecret`; reject blank
@@ -67,6 +70,7 @@
 - [ ] 10.7 ≥80% line coverage for `pay-stripe`
 
 ## 11. Build & verify
-- [ ] 11.1 `pay-stripe/build.gradle.kts`: `stripe-java` + `wiremock` from the catalog; `api(project(":pay-core"))`
-- [ ] 11.2 `./gradlew :pay-stripe:build` green with and without `STRIPE_TEST_API_KEY`
-- [ ] 11.3 `openspec validate --strict` passes
+- [ ] 11.1 `pay-stripe/build.gradle.kts`: `api("com.stripe:stripe-java")` via `libs.stripe.java` (33.x) + `wiremock` from the catalog; `api(project(":pay-core"))`
+- [ ] 11.2 No reference to `com.stripe.Stripe.apiKey` or other static SDK config anywhere in the module
+- [ ] 11.3 `./gradlew :pay-stripe:build` green with and without `STRIPE_TEST_API_KEY`
+- [ ] 11.4 `openspec validate --strict` passes

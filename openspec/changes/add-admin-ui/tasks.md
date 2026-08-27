@@ -18,7 +18,7 @@
 - [ ] 4.1 `AdminCustomerViewService`: paged list (filter by owner type/id, email, processor), detail aggregating charges/subscriptions/payment methods/invoices
 - [ ] 4.2 `AdminSubscriptionViewService`, `AdminChargeViewService`, `AdminInvoiceViewService`: paged + detail
 - [ ] 4.3 `AdminWebhookViewService`: paged webhook log, filter by type/processor/processed state, payload fetch
-- [ ] 4.4 `AdminDashboardService`: counts + `mrrApprox` (Σ active subscription unit amount from `syncPrice` cache or stored `priceId` amount), 30d charge totals by status, unprocessed/failed webhook count
+- [ ] 4.4 `AdminDashboardService`: active-subscription count, `mrrApprox` = Σ over active subscriptions of (`PayPrice.unitAmount` × `quantity`, normalised to monthly from `PayPrice.interval`/`intervalCount`; skip subscriptions whose `priceId` has no `PayPrice` row and surface that count), 30d charge totals by status, unprocessed/failed webhook count
 - [ ] 4.5 All queries use Spring Data derived queries or JPQL — no native string concatenation
 
 ## 5. Controllers & views

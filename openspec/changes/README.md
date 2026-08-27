@@ -47,7 +47,19 @@ Full list in `openspec/project.md` ("Resolved decisions"). Highlights:
 - `PaymentProcessorRegistry` designed now; Stripe + Fake implementations ship.
 - Admin UI is in: server-rendered Thymeleaf, `pay-admin` module, authority-
   guarded, refund / subscription / webhook-retry actions, audit-logged.
-- OAuth2 = login only (no authorization server).
+- OAuth2 = login only (no authorization server); Google via OIDC, GitHub via OAuth2.
+
+### Pre-implementation review (2026-08)
+- **Spring Boot 3.3.4** kept as-is per the SPEC (EOL; bump is the first post-1.0 item).
+- **Java 21 LTS**, **Gradle 8.14.3** unchanged.
+- **stripe-java 33.x** via an injected `StripeClient` (not the SPEC's static API).
+- **Apache-2.0**, repo `github.com/CarlNaddy/spring-boot-starter-pay`, author Carl Naddy.
+- New **`PayPrice`** entity (cache for `syncPrice`; backs price display + admin MRR).
+- `pay-mail`'s Spring Boot dep is `compileOnly` so `pay-auth` stays autoconfigure-free.
+- Both **OIDC** (`PayOidcUserService`) and **OAuth2** (`PayOAuth2UserService`) user services.
+- Per-entity **`lastEventAt`** column backs the webhook stale-event guard.
+- Entity ids are **UUIDv7** (`@UuidGenerator(style = TIME)`).
+- Remember-me is **hash-based** (no persistent-token table).
 
 ## New modules introduced
 - `pay-mail` (change 9) — email abstraction + impls + templates

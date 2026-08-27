@@ -15,14 +15,15 @@
 - [ ] 2.4 `PaySubscription`: `SubscriptionStatus` enum (`TRIALING`, `ACTIVE`, `PAST_DUE`, `CANCELED`, `UNPAID`, `INCOMPLETE`, `INCOMPLETE_EXPIRED`, `PAUSED`); `priceId`, `quantity` (default 1), `currentPeriodStart`, `currentPeriodEnd`, `trialEndsAt`, `cancelAtPeriodEnd`, `endedAt`
 - [ ] 2.5 `PayInvoice`: `id`, `@ManyToOne PayCustomer` (RESTRICT), `@ManyToOne PaySubscription` (nullable), `processorId` (unique), `status`, `Money amountDue`, `Money amountPaid`, `hostedInvoiceUrl`, `periodStart`, `periodEnd`, `createdAt`
 - [ ] 2.6 `PayWebhookEventLog`: `id`, `processor`, `processorEventId`, unique index `(processor, processorEventId)`, `type`, `receivedAt`, `processedAt` (nullable), `payload` (`text`/`jsonb`)
-- [ ] 2.7 All entities: UUID PK via `@GeneratedValue`, `protected` no-arg ctor for JPA, hand-written accessors, Javadoc on the class and every non-obvious field
-- [ ] 2.8 `equals`/`hashCode` based on id only, null-id safe
+- [ ] 2.7 `PayPrice`: `id`, `processor`, `processorId` (unique per processor), `productId`, `Money unitAmount`, `PriceInterval interval` (`MONTH`/`YEAR`/`WEEK`/`DAY`/`ONE_TIME`), `intervalCount` (default 1), `nickname`, `active`, `syncedAt`
+- [ ] 2.8 All entities: UUID PK via `@UuidGenerator(style = TIME)` (UUIDv7), `protected` no-arg ctor for JPA, hand-written accessors, Javadoc on the class and every non-obvious field
+- [ ] 2.9 `equals`/`hashCode` based on id only, null-id safe
 
 ## 3. Processor SPI
-- [ ] 3.1 Extend `PaymentProcessor`: `PayCustomer updateCustomer(PayCustomer, CustomerParams)`, `SetupIntentResult createSetupIntent(PayCustomer)`, `PayPaymentMethod retrievePaymentMethod(String processorId)`, `PriceInfo syncPrice(String priceId)`, `List<PayInvoice> listInvoices(PayCustomer)`
+- [ ] 3.1 Extend `PaymentProcessor`: `PayCustomer updateCustomer(PayCustomer, CustomerParams)`, `SetupIntentResult createSetupIntent(PayCustomer)`, `PayPaymentMethod retrievePaymentMethod(String processorId)`, `PayPrice syncPrice(String priceId)` (persists a `PayPrice` upsert and returns it), `List<PayInvoice> listInvoices(PayCustomer)`
 - [ ] 3.2 Add subscription ops: `PaySubscription resume(PaySubscription)`, `PaySubscription pause(PaySubscription)`, `PaySubscription unpause(PaySubscription)`, `PaySubscription changeQuantity(PaySubscription, long quantity)`
 - [ ] 3.3 Add an `IdempotencyKey` param type (or `String idempotencyKey` arg) to `charge`, `refund`, `subscribe`, `createCustomer`; document the deterministic-key contract in Javadoc
-- [ ] 3.4 Define result carriers as records: `SetupIntentResult(String clientSecret, String processorId)`, `PriceInfo(String priceId, Money unitAmount, String interval, String productId)`
+- [ ] 3.4 Define result carriers as records: `SetupIntentResult(String clientSecret, String processorId)`. Price data is the `PayPrice` **entity** (§2.7), not a transient DTO.
 - [ ] 3.5 Param records get Bean Validation annotations (`@NotBlank ownerId`, `@Positive amount`, etc.)
 - [ ] 3.6 **Persistence contract:** Javadoc on the SPI states that every mutating method upserts and returns a managed entity; add an SPI test-kit assertion (contract test base class) enforcing "after `subscribe`, `repo.findByProcessorId(...)` is present"
 
@@ -53,7 +54,7 @@
 
 ## 7. Repositories
 - [ ] 7.1 `PayCustomerRepository` (`findByOwnerTypeAndOwnerIdAndProcessor`, `findByProcessorAndProcessorId`)
-- [ ] 7.2 `PayChargeRepository`, `PaySubscriptionRepository`, `PayPaymentMethodRepository`, `PayInvoiceRepository`, `PayWebhookEventLogRepository` — each with the `findByProcessorId` / uniqueness lookups the dispatcher and guard need
+- [ ] 7.2 `PayChargeRepository`, `PaySubscriptionRepository`, `PayPaymentMethodRepository`, `PayInvoiceRepository`, `PayPriceRepository`, `PayWebhookEventLogRepository` — each with the `findByProcessorId` / uniqueness lookups the dispatcher, guard, and price display need (`PaySubscriptionRepository.countByStatus`, `PayPriceRepository.findByProcessorAndProcessorId`)
 - [ ] 7.3 No native string-concatenation queries anywhere (SPEC §8)
 
 ## 8. Build & verify

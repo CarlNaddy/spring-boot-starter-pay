@@ -99,22 +99,30 @@ the supplied current password, enforce strength on the new password, and respond
 - **WHEN** an authenticated user submits an incorrect current password
 - **THEN** the response is `400` and the stored hash is unchanged
 
-### Requirement: OAuth2 login links or provisions a PayUser
-`PayOAuth2UserService` SHALL match an existing account by (provider, subject)
-first. It SHALL link by email only when the provider reports the email as
-verified; otherwise it SHALL create a new `PayUser` with `emailVerified=true` and
-publish `PayUserRegisteredEvent`.
+### Requirement: OAuth2 and OIDC login link or provision a PayUser
+Social login SHALL be handled by two services sharing one linker:
+`PayOidcUserService` (OIDC providers — Google, generic OIDC) and
+`PayOAuth2UserService` (plain OAuth2 — GitHub). Both SHALL match an existing
+account by (provider, subject) first, link by email only when the email is
+verified, and otherwise create a new `PayUser` with `emailVerified=true` and
+publish `PayUserRegisteredEvent`. For GitHub, the service SHALL call the
+provider's email endpoint to obtain the verified primary address when it is not
+in the userinfo response.
 
-#### Scenario: Returning OAuth2 user
-- **WHEN** a user logs in again with the same provider and subject
+#### Scenario: Returning social user
+- **WHEN** a user logs in again with the same provider and subject (via either service)
 - **THEN** the existing `PayUser` is used and no new `PayUserRegisteredEvent` is published
 
 #### Scenario: Unverified provider email does not auto-link
-- **WHEN** the provider returns an email that matches a local account but is not marked verified
-- **THEN** a separate new `PayUser` is created rather than linking to the existing account
+- **WHEN** a provider returns an email that matches a local account but is not marked verified
+- **THEN** a separate new `PayUser` is created rather than linking
 
-#### Scenario: Provider returns no email
-- **WHEN** userinfo contains no email
+#### Scenario: GitHub verified email fetched separately
+- **WHEN** a GitHub login's userinfo has no email
+- **THEN** `PayOAuth2UserService` calls `GET /user/emails` with the token and uses the verified primary address
+
+#### Scenario: No email obtainable
+- **WHEN** neither userinfo nor the provider email endpoint yields an address
 - **THEN** an `OAuth2AuthenticationException` is raised asking for the email scope
 
 ### Requirement: Auth emails rendered from templates and sent via pay-mail

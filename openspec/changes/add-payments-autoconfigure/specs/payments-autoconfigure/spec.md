@@ -85,14 +85,16 @@ body before signature verification.
 ### Requirement: Payments schema shipped in-jar
 The `pay-autoconfigure` jar SHALL contain Flyway migrations under
 `db/migration/pay` creating `pay_customers`, `pay_charges`, `pay_subscriptions`,
-`pay_payment_methods`, `pay_invoices`, and `pay_webhook_event_log` with the full
-SPEC §2.1 column set, correct `ON DELETE` behaviour per §3.1, and a unique index
-on every processor-id column.
+`pay_payment_methods`, `pay_invoices`, `pay_prices`, and `pay_webhook_event_log`
+with the full SPEC §2.1 column set (plus a nullable `last_event_at` on the
+entity tables and `synced_at` on the event log), correct `ON DELETE` behaviour
+per §3.1, and a unique index on every processor-id column.
 
 #### Scenario: Migration on empty database
 - **WHEN** Flyway runs `db/migration/pay` against an empty PostgreSQL database
-- **THEN** all six tables are created
+- **THEN** all seven tables are created
 - **AND** `pay_webhook_event_log` has a unique index on `(processor, processor_event_id)`
+- **AND** `pay_prices` has a unique index on `(processor, processor_id)`
 - **AND** `pay_payment_methods` cascades on customer delete while `pay_charges` restricts it
 
 ### Requirement: Billing metrics

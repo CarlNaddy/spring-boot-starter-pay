@@ -1,13 +1,19 @@
 ## ADDED Requirements
 
-### Requirement: SDK isolation
+### Requirement: SDK isolation via an injected client
 `com.stripe.*` types SHALL appear only within the `pay-stripe` module. No public
 method signature of `pay-stripe` SHALL expose a Stripe SDK type; all return and
-parameter types SHALL be `pay-core` types.
+parameter types SHALL be `pay-core` types. `StripeProcessor` SHALL use an
+injected `StripeClient` instance and SHALL NOT assign any `com.stripe.Stripe.*`
+static field.
 
 #### Scenario: API surface review
 - **WHEN** every `public` method of `dev.payspring.stripe.*` is inspected
 - **THEN** no parameter or return type resolves to a `com.stripe.*` class
+
+#### Scenario: No global SDK state
+- **WHEN** the `pay-stripe` source is searched for `Stripe.apiKey` / `Stripe.setAppInfo` / other `com.stripe.Stripe` static assignment
+- **THEN** there are no matches; all configuration flows through the `StripeClient` builder
 
 ### Requirement: Full PaymentProcessor implementation against the live SDK
 `StripeProcessor` SHALL implement every `PaymentProcessor` method — including

@@ -33,6 +33,18 @@ All gaps below were actioned. Decisions are recorded in
 | Ambiguity: OAuth2 scope | Login only (client); no authorization server in v1 | `project.md` |
 | Extra: admin UI | Server-rendered Thymeleaf, `pay-admin` module, authority-guarded, refund/subscription/webhook-retry actions, audit-logged | `add-admin-ui` |
 
+### Pre-implementation review follow-ups (2026-08)
+
+| Item | Resolution | Change(s) |
+|---|---|---|
+| #11 charge denormalization | Card brand/last4/exp + metadata snapshot persisted on `PayCharge` via `StripeSyncMapper` | `add-payments-stripe`, `add-payments-autoconfigure` (schema) |
+| Price display / MRR data source | New **`PayPrice`** entity; `syncPrice` upserts it | `add-payments-core`, `add-payments-stripe`, `add-admin-ui` |
+| `pay-mail` leaking a Spring Boot dep to `pay-auth` | `compileOnly` `spring-boot-autoconfigure` in `pay-mail` | `add-billing-notifications` |
+| OIDC vs OAuth2 (Google is OIDC; GitHub needs `/user/emails`) | `PayOidcUserService` + `PayOAuth2UserService` sharing `PayOAuthLinker` | `add-auth`, `add-auth-autoconfigure` |
+| Webhook stale-event guard needs a marker | Per-entity nullable `lastEventAt` column | `add-webhook-state-sync`, `add-payments-autoconfigure` (schema) |
+| Version currency | Spring Boot 3.3.4 kept (EOL, deliberate); **stripe-java 33.x + `StripeClient`**; Java 21; Apache-2.0; repo `github.com/CarlNaddy/spring-boot-starter-pay` | `project.md`, `bootstrap-build-toolchain`, `add-payments-stripe`, `add-ci-and-publishing` |
+| id strategy / remember-me | UUIDv7 (`@UuidGenerator(style=TIME)`); hash-based remember-me | `add-payments-core`, `add-auth`, `add-auth-autoconfigure` |
+
 The rest of this document is the original review, kept for context.
 
 ---

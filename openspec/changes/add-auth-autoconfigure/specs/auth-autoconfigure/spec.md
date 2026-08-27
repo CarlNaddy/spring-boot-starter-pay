@@ -30,18 +30,30 @@ exists.
 - **WHEN** the host app defines its own `SecurityFilterChain` bean
 - **THEN** the default chain is not created
 
-### Requirement: Remember-me opt-in
-Remember-me SHALL be wired into the chain but active only when
-`spring.security.remember-me.key` is configured. With no key, only session
-cookies SHALL be issued.
+### Requirement: Remember-me opt-in (hash-based)
+Remember-me SHALL use the hash-based token scheme (no persistent-token table) and
+be active only when `spring.security.remember-me.key` is configured. With no key,
+only session cookies SHALL be issued.
 
 #### Scenario: No remember-me key
 - **WHEN** a user logs in and no remember-me key is set
-- **THEN** no `remember-me` cookie is issued
+- **THEN** no `remember-me` cookie is issued and no persistent-token schema is required
 
 #### Scenario: Remember-me key present
 - **WHEN** a key is configured and the login form requests it
-- **THEN** a persistent `remember-me` cookie is issued
+- **THEN** a hash-based `remember-me` cookie is issued
+
+### Requirement: Both social-login user services wired
+The default chain SHALL register both `oidcUserService` (OIDC providers such as
+Google) and `userService` (OAuth2 providers such as GitHub) on `oauth2Login`.
+
+#### Scenario: Google via OIDC
+- **WHEN** a Google (OIDC) login completes
+- **THEN** `PayOidcUserService` runs and a linked `PayUser` exists
+
+#### Scenario: GitHub via OAuth2
+- **WHEN** a GitHub login completes
+- **THEN** `PayOAuth2UserService` runs, resolves the verified primary email, and a linked `PayUser` exists
 
 ### Requirement: Auth mail service wired on top of pay-mail
 `pay-auth-autoconfigure` SHALL register `PayAuthMailService` when a

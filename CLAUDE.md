@@ -49,10 +49,15 @@ CLI: `npm install -g @fission-ai/openspec@latest` (Node ≥ 20.19). `openspec li
 
 ## Build & test
 
-**Toolchain:** Java 21, Gradle 8.14.3. The Gradle wrapper does not exist yet — it is
-added by `bootstrap-build-toolchain`, which also pins a Java 21 toolchain and bumps
-`io.spring.dependency-management` to 1.1.7. Until then, use a locally installed
-Gradle 8.14.x. All commands below assume the wrapper once it exists.
+**Toolchain:** Java 21 (LTS), Gradle 8.14.3, Spring Boot 3.3.4 (pinned to the SPEC;
+EOL, bump deferred to post-1.0), `stripe-java` 33.x via an injected `StripeClient`.
+The Gradle wrapper does not exist yet — it is added by `bootstrap-build-toolchain`,
+which also pins a Java 21 toolchain and bumps `io.spring.dependency-management` to
+1.1.7. Until then, use a locally installed Gradle 8.14.x. All commands below assume
+the wrapper once it exists.
+
+**Coordinates:** group `dev.payspring`, repo `github.com/CarlNaddy/spring-boot-starter-pay`,
+Apache-2.0, published to GitHub Packages for `0.1.x`.
 
 ```bash
 ./gradlew build                        # compile + test + assemble every module
@@ -125,6 +130,10 @@ migrated to `dev.payspring.demo`.)
   verification/sync/processing itself fails, so the provider retries.
 - **`StripeSyncMapper`** is the one Stripe-object → `pay-core`-entity mapping, used
   by both the mutating SPI methods and the webhook sync path — never duplicate it.
+  The Stripe adapter holds an injected `StripeClient` (no static `Stripe.apiKey`).
+- **`PayPrice`** is a local cache of synced price amount/interval/product, written
+  by `syncPrice`; price display and the admin MRR figure read from it, not the
+  processor.
 - **Event model for consumers:** `@EventListener` on `PayChargeEvent`,
   `PaySubscriptionEvent`, `PayInvoiceEvent`, `PayPaymentMethodEvent`, or
   `PayRawWebhookEvent`. No vendor types leak.

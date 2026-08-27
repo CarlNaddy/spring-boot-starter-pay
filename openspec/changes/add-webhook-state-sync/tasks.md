@@ -1,7 +1,7 @@
 ## 1. Core seam
 - [ ] 1.1 `PayStateSynchronizer` interface in `dev.payspring.core.sync`: `SyncOutcome sync(PayWebhookEvent event)` where `SyncOutcome` = `CREATED | UPDATED | SKIPPED_STALE | SKIPPED_UNMAPPED | NOT_FOUND`
 - [ ] 1.2 Default no-op `NoOpStateSynchronizer` in `pay-core` so `pay-autoconfigure` always has a bean even with no processor that supports sync
-- [ ] 1.3 Add `syncedAt` (Instant, nullable) to `PayWebhookEventLog` + migration column
+- [ ] 1.3 Map the `synced_at` column on `PayWebhookEventLog` and `last_event_at` on `PaySubscription` / `PayCharge` / `PayInvoice` / `PayPaymentMethod` / `PayCustomer` / `PayPrice` (the DDL for these nullable columns ships in `add-payments-autoconfigure`'s `V1`; this change only adds the entity fields + behaviour). If that change already merged without them, add a `V2` migration here.
 
 ## 2. Stripe synchronizer
 - [ ] 2.1 `StripeStateSynchronizer implements PayStateSynchronizer` in `pay-stripe`
@@ -13,7 +13,7 @@
 - [ ] 2.7 Unknown/irrelevant type → `SKIPPED_UNMAPPED`
 
 ## 3. Ordering / idempotency
-- [ ] 3.1 Before writing, compare `event.occurredAt()` with the row's last-synced marker; if older → `SKIPPED_STALE`, no write
+- [ ] 3.1 Before writing, compare `event.occurredAt()` with the row's `lastEventAt`; if `lastEventAt != null && occurredAt.isBefore(lastEventAt)` → `SKIPPED_STALE`, no write. On a write, set `lastEventAt = occurredAt`
 - [ ] 3.2 Upserts are keyed on `processorId`; concurrent syncs rely on the unique index + a caught constraint violation → retry as update
 - [ ] 3.3 Re-running `sync` for the same event id is safe (returns `UPDATED` with no net change or `SKIPPED_STALE`)
 

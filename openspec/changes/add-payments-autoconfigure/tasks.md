@@ -8,7 +8,7 @@
 - [ ] 2.1 `PayAutoConfiguration`: `@EntityScan`/`@EnableJpaRepositories` cover the new entities/repos; declare `WebhookIdempotencyGuard` bean (`JpaWebhookIdempotencyGuard`)
 - [ ] 2.2 Keep `PayEventDispatcher` bean; inject the new repositories
 - [ ] 2.3 Declare `PaymentProcessorRegistry` bean from `ObjectProvider<PaymentProcessor>` + `pay.default-processor` (defaults to the sole processor when only one bean exists)
-- [ ] 2.4 `PayStripeAutoConfiguration`: construct `StripeProcessor` (with repos + timeouts); keep `@ConditionalOnClass(com.stripe.model.Event)` + `@ConditionalOnProperty(pay.stripe.enabled)`; drop `@ConditionalOnMissingBean(PaymentProcessor.class)` (multiple processors may coexist) — instead `@ConditionalOnMissingBean(name = "stripePaymentProcessor")`
+- [ ] 2.4 `PayStripeAutoConfiguration`: build a `StripeClient` bean via `StripeClientFactory` from `pay.stripe.api-key` + `connect-timeout` / `read-timeout` (`@ConditionalOnMissingBean(StripeClient.class)` so an app can supply its own); construct `StripeProcessor` from that client + the `pay-core` repositories; keep `@ConditionalOnClass(com.stripe.StripeClient)` + `@ConditionalOnProperty(pay.stripe.enabled)`; use `@ConditionalOnMissingBean(name = "stripePaymentProcessor")` (multiple processors may coexist)
 - [ ] 2.5 Webhook controller resolves the processor via `registry.find(pathSegment)` → `404` when absent
 
 ## 3. Webhook endpoint
@@ -33,10 +33,11 @@
 - [ ] 5.3 Never log or expose the API key in health detail
 
 ## 6. Migrations (`db/migration/pay/`)
-- [ ] 6.1 Extend `V1__create_pay_tables.sql`: `pay_customers` (+ `email`, `name`, `currency`, `metadata jsonb`), `pay_charges` (+ `failure_code`, `failure_message`, `payment_method_id`, status enum values), `pay_subscriptions` (+ `current_period_start`, `quantity`, `price_id`)
-- [ ] 6.2 New tables: `pay_payment_methods`, `pay_invoices`, `pay_webhook_event_log`
-- [ ] 6.3 FKs: `ON DELETE CASCADE` for `pay_payment_methods.pay_customer_id`; `ON DELETE RESTRICT` for `pay_charges`/`pay_subscriptions`/`pay_invoices` → `pay_customers`
-- [ ] 6.4 Unique index on every `processor_id` column and on `pay_webhook_event_log (processor, processor_event_id)`
+- [ ] 6.1 Extend `V1__create_pay_tables.sql`: `pay_customers` (+ `email`, `name`, `currency`, `metadata jsonb`), `pay_charges` (+ `failure_code`, `failure_message`, `payment_method_id`, card snapshot cols, status enum values), `pay_subscriptions` (+ `current_period_start`, `quantity`, `price_id`)
+- [ ] 6.2 New tables: `pay_payment_methods`, `pay_invoices`, `pay_prices`, `pay_webhook_event_log`
+- [ ] 6.3 `id` columns are `uuid` (UUIDv7 generated app-side); FKs: `ON DELETE CASCADE` for `pay_payment_methods.pay_customer_id`; `ON DELETE RESTRICT` for `pay_charges`/`pay_subscriptions`/`pay_invoices` → `pay_customers`
+- [ ] 6.4 Unique index on every `processor_id` column and on `pay_webhook_event_log (processor, processor_event_id)`; `pay_prices` unique on `(processor, processor_id)`
+- [ ] 6.4a `last_event_at timestamptz NULL` on `pay_customers`, `pay_charges`, `pay_subscriptions`, `pay_invoices`, `pay_payment_methods`, `pay_prices`, and `synced_at timestamptz NULL` on `pay_webhook_event_log` (stale-sync guard; `add-webhook-state-sync` owns the behaviour, the nullable columns ship here in V1)
 - [ ] 6.5 Header comment showing the required `spring.flyway.locations` entry
 - [ ] 6.6 Keep dialect PostgreSQL; note in README how to swap for another DB
 

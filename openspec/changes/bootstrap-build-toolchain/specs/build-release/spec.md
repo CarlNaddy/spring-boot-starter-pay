@@ -39,15 +39,29 @@ declared in `gradle/libs.versions.toml`.
 Each library module (`pay-core`, `pay-mail`, `pay-stripe`, `pay-autoconfigure`,
 `pay-starter`, `pay-auth`, `pay-auth-autoconfigure`, `pay-admin`,
 `pay-admin-autoconfigure`) SHALL publish a main jar, a `-sources` jar, a
-`-javadoc` jar, and a POM containing name, description, project URL, Apache-2.0
-license, at least one developer entry, and SCM coordinates. The
+`-javadoc` jar, and a POM containing name, description, the project URL
+`https://github.com/CarlNaddy/spring-boot-starter-pay`, an Apache-2.0 license
+entry, a developer entry for Carl Naddy, and SCM coordinates for that repo. The
 `samples/demo-app` module SHALL NOT be published.
 
 #### Scenario: Publishing to Maven Local
 - **WHEN** `./gradlew publishToMavenLocal` runs
 - **THEN** each library module produces main, sources, and javadoc jars
-- **AND** each POM contains all required Maven Central metadata elements
+- **AND** each POM contains name, description, url, licenses, developers, and scm elements
 - **AND** no artifact is produced for `samples:demo-app`
+
+### Requirement: Apache-2.0 licensing
+The repository SHALL contain an Apache-2.0 `LICENSE` at its root, and the build
+SHALL provide a task that applies the standard Apache short header to every
+`.java` source file. For `0.1.x` the header check SHALL NOT fail the build.
+
+#### Scenario: License present
+- **WHEN** the repo root is inspected
+- **THEN** `LICENSE` contains the Apache License 2.0 text
+
+#### Scenario: Header formatter available
+- **WHEN** a new `.java` file without a header is added and the format task runs
+- **THEN** the Apache short header is prepended
 
 ### Requirement: Module set registered up front
 `settings.gradle.kts` SHALL include every module the change pipeline references —

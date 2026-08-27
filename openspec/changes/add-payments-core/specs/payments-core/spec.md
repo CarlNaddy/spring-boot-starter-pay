@@ -92,6 +92,25 @@ customer FK, nullable subscription FK), each with a unique `processorId`.
 - **THEN** the application layer clears the flag on the previous default
 - **AND** at most one row per customer has `isDefault = true`
 
+### Requirement: Local price cache
+The system SHALL provide `PayPrice` (`processor`, unique `processorId`,
+`productId`, `unitAmount` as `Money`, `interval`, `intervalCount`, `nickname`,
+`active`, `syncedAt`). `syncPrice` SHALL upsert and return a `PayPrice`, so price
+display and reporting never require a live processor call.
+
+#### Scenario: syncPrice persists
+- **WHEN** `syncPrice("price_pro_monthly")` is called
+- **THEN** a `PayPrice` row for that `processorId` exists with the amount and interval
+- **AND** calling it again updates the same row and refreshes `syncedAt`
+
+### Requirement: UUIDv7 entity ids
+Every entity id SHALL be a UUID generated with Hibernate
+`@UuidGenerator(style = TIME)` (time-ordered / UUIDv7).
+
+#### Scenario: Ids are time-ordered
+- **WHEN** two entities of the same type are persisted a moment apart
+- **THEN** the later id sorts after the earlier id
+
 ### Requirement: Webhook idempotency guard
 The system SHALL provide `WebhookIdempotencyGuard` backed by `PayWebhookEventLog`,
 where the unique `(processor, processorEventId)` index is the deduplication key.
@@ -112,9 +131,9 @@ than raising an error.
 `PaymentProcessor` SHALL declare `name`, `createCustomer`, `findOrCreateCustomer`,
 `updateCustomer`, `charge`, `refund`, `subscribe`, `cancelSubscription`,
 `swapPlan`, `resume`, `pause`, `unpause`, `changeQuantity`, `createSetupIntent`,
-`retrievePaymentMethod`, `syncPrice`, `listInvoices`, and `parseWebhook`.
-Mutating calls (`createCustomer`, `charge`, `refund`, `subscribe`) SHALL accept a
-caller-supplied idempotency key.
+`retrievePaymentMethod`, `syncPrice` (returns a persisted `PayPrice`),
+`listInvoices`, and `parseWebhook`. Mutating calls (`createCustomer`, `charge`,
+`refund`, `subscribe`) SHALL accept a caller-supplied idempotency key.
 
 #### Scenario: Retried application call does not double-charge
 - **WHEN** the same `charge` call is issued twice with the same idempotency key

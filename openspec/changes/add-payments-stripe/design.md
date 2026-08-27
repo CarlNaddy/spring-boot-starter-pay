@@ -40,15 +40,22 @@ authentication it returns a `PayCharge` with status `REQUIRES_ACTION` and the
 transient `clientSecret`, so the frontend runs `stripe.confirmCardPayment()`
 (SPEC §4.2). Custom SCA UI is out of scope.
 
-### Decision: timeouts via configurable `RequestOptions`, not global `Stripe.*` mutation
-The scaffold sets `com.stripe.Stripe.apiKey` as a static. Prefer instance-scoped
-`RequestOptions` (and `StripeClient` where the SDK version supports it) so two
-processors / test isolation don't stomp global state.
+### Decision: `StripeClient` instance, not global `Stripe.*` statics
+`stripe-java` is pinned at **33.x** and used through an injected `StripeClient`
+(`stripeClient.customers().create(...)`), built once from the API key +
+connect/read timeouts with the API version pinned. The scaffold's
+`com.stripe.Stripe.apiKey` static assignment is removed entirely. This keeps SDK
+state per-processor (clean multi-account / test isolation) and removes a
+process-global mutation. `com.stripe.net.Webhook.constructEvent` remains a static
+utility and is fine to call directly.
+- **Alternatives considered:** keep 27.2.0 + static config as the SPEC shows —
+  rejected: 27.2.0 is ~1 year old and the static style is the exact fragility we
+  want gone.
 
 ## Risks / Trade-offs
-- `stripe-java` 27.x API surface may differ from the scaffold's assumptions
-  (`sub.getCurrentPeriodEnd()` etc.); implementers verify against the pinned
-  version's Javadoc, not memory.
+- `stripe-java` 33.x API surface differs from the scaffold (which was written for
+  27.x static calls) — resource accessors, param builders, and some getters moved.
+  Implementers verify against the pinned 33.x Javadoc, not memory or the scaffold.
 - Fixture drift: recorded WireMock responses can lag real Stripe. Mitigated by
   the nightly live smoke test gated on `STRIPE_TEST_API_KEY`.
 
@@ -57,6 +64,4 @@ Replaces the scaffold `StripeProcessor` and `StripeOperationException` wholesale
 Lands after `add-payments-core`.
 
 ## Open Questions
-- Whether to adopt the newer `StripeClient` (instance) API fully or stay on the
-  static/`RequestOptions` style for 27.x — implementer's call based on the pinned
-  SDK's stability guarantees.
+- None. SDK version (33.x) and API style (`StripeClient` instance) are decided.
