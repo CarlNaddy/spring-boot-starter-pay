@@ -4,6 +4,9 @@ These instructions govern how AI assistants and contributors work with the
 OpenSpec conventions in this repository. Read this file, then `project.md`,
 before creating or implementing any change.
 
+Repo build/test commands, the module map, and the non-negotiable architectural
+boundaries are in `/CLAUDE.md` at the repo root — read it alongside `project.md`.
+
 ## Three-stage workflow
 1. **Propose** — create a change under `openspec/changes/<change-id>/` describing
    what will change and why. Review it before writing code.

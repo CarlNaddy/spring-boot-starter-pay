@@ -161,3 +161,7 @@ Common commands: `openspec list`, `openspec show <id>`, `openspec validate --str
 `openspec archive <id>`. `openspec init` / `openspec update` (re)generate
 `openspec/AGENTS.md` for your AI tool — treat that file as tool-managed and keep
 project context here in `project.md`.
+
+Build, test, and single-test commands, plus the architectural boundaries that must
+hold while implementing any change, live in `/CLAUDE.md` at the repo root. Keep the
+two in sync: conventions and decisions are authored here; `/CLAUDE.md` points back.
