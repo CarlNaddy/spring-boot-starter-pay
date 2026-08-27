@@ -1,0 +1,39 @@
+# Normalize line endings: LF in the repo, checkout as-is per platform.
+* text=auto eol=lf
+
+# Explicitly text
+*.java      text
+*.kt        text
+*.kts       text
+*.gradle    text
+*.xml       text
+*.yml       text
+*.yaml      text
+*.properties text
+*.md        text
+*.sql       text
+*.txt       text
+*.toml      text
+*.html      text
+*.css       text
+*.js        text
+*.json      text
+
+# Shell scripts must stay LF even on Windows checkouts
+*.sh        text eol=lf
+gradlew     text eol=lf
+
+# Windows scripts must stay CRLF
+*.bat       text eol=crlf
+gradlew.bat text eol=crlf
+
+# Binary — never touch
+*.jar       binary
+*.war       binary
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.p12       binary
+*.keystore  binary
