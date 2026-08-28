@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Charge')}">
+<body>
+<main th:with="ch=${charge}">
+  <h1 th:text="|Charge ${ch.id}|">Charge</h1>
+  <dl class="pa-detail">
+    <dt>Customer</dt>
+    <dd><a th:href="@{${adminBasePath} + '/customers/' + ${ch.customer.id}}"
+           th:text="${ch.customer.email} ?: ${ch.customer.processorId}">cus</a></dd>
+    <dt>Processor id</dt><dd th:text="${ch.processorId}">pi_x</dd>
+    <dt>Amount</dt><dd th:text="${ch.amount}">USD 10.00</dd>
+    <dt>Refunded</dt><dd th:text="${ch.amountRefunded}">USD 0.00</dd>
+    <dt>Status</dt><dd th:text="${ch.status}">SUCCEEDED</dd>
+    <dt>Card</dt><dd th:text="|${ch.cardBrand} ****${ch.cardLast4}|">visa ****4242</dd>
+    <dt>Failure</dt><dd th:text="${ch.failureMessage}">—</dd>
+    <dt>Created</dt><dd th:text="${ch.createdAt}">2026</dd>
+  </dl>
+
+  <h2>Refund</h2>
+  <div th:if="${adminReadOnly}"><em>Read-only mode — actions disabled.</em></div>
+  <form th:unless="${adminReadOnly}" class="pa-inline" method="post"
+        th:action="@{${adminBasePath} + '/charges/' + ${ch.id} + '/refund'}"
+        onsubmit="return confirm('Submit this refund?');">
+    <input type="number" name="amount" min="1" placeholder="minor units (blank = full)">
+    <button class="pa-danger" type="submit">Refund</button>
+  </form>
+</main>
+</body>
+</html>

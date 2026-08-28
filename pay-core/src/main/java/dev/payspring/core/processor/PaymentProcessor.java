@@ -166,4 +166,17 @@ public interface PaymentProcessor {
      * re-serialized copy.
      */
     PayWebhookEvent parseWebhook(String rawBody, String signatureHeader);
+
+    /**
+     * Re-normalize a webhook body that was already verified and persisted (in
+     * {@code pay_webhook_event_log.payload}) — used by the admin "retry" action to
+     * re-run state sync and dispatch without a signature header, which is not
+     * stored. Adapters that verify signatures override this to skip verification
+     * of trusted, at-rest data. The default simply delegates to
+     * {@link #parseWebhook(String, String)} with a {@code null} signature, which
+     * suits adapters that do not sign (e.g. the fake processor).
+     */
+    default PayWebhookEvent reparseStoredWebhook(String rawBody) {
+        return parseWebhook(rawBody, null);
+    }
 }

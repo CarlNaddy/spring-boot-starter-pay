@@ -1,0 +1,2 @@
+dev.payspring.admin.autoconfigure.PayAdminAutoConfiguration
+dev.payspring.admin.autoconfigure.PayAdminSecurityAutoConfiguration

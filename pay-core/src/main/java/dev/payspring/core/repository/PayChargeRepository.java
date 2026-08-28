@@ -20,6 +20,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Spring Data repository for {@link PayCharge}. */
@@ -30,4 +32,15 @@ public interface PayChargeRepository extends JpaRepository<PayCharge, UUID> {
     List<PayCharge> findByCustomer_OwnerTypeAndCustomer_OwnerId(String ownerType, String ownerId);
 
     List<PayCharge> findByStatusAndCreatedAtAfter(PayCharge.ChargeStatus status, Instant after);
+
+    /** Every charge created since {@code after}; backs the admin dashboard's 30-day totals. */
+    List<PayCharge> findByCreatedAtAfter(Instant after);
+
+    /** Charges for one customer, newest first; backs the admin customer-detail view. */
+    List<PayCharge> findByCustomer_IdOrderByCreatedAtDesc(UUID customerId);
+
+    /** Paged charges filtered by status; backs the admin charge list. */
+    Page<PayCharge> findByStatus(PayCharge.ChargeStatus status, Pageable pageable);
+
+    Page<PayCharge> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

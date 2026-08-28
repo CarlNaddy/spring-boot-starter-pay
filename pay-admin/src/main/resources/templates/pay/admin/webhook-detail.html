@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Webhook event')}">
+<body>
+<main th:with="e=${event}">
+  <h1 th:text="|Webhook ${e.processorEventId}|">Webhook</h1>
+  <dl class="pa-detail">
+    <dt>Id</dt><dd th:text="${e.id}">uuid</dd>
+    <dt>Processor</dt><dd th:text="${e.processor}">stripe</dd>
+    <dt>Type</dt><dd th:text="${e.type}">SUBSCRIPTION_UPDATED</dd>
+    <dt>Event id</dt><dd th:text="${e.processorEventId}">evt_x</dd>
+    <dt>Received</dt><dd th:text="${e.receivedAt}">2026</dd>
+    <dt>Processed</dt><dd th:text="${e.processedAt} ?: 'not processed'">—</dd>
+    <dt>Synced</dt><dd th:text="${e.syncedAt} ?: '—'">—</dd>
+  </dl>
+
+  <h2>Retry</h2>
+  <div th:if="${adminReadOnly}"><em>Read-only mode — actions disabled.</em></div>
+  <form th:unless="${adminReadOnly}" class="pa-inline" method="post"
+        th:action="@{${adminBasePath} + '/webhooks/' + ${e.id} + '/retry'}"
+        onsubmit="return confirm('Re-run sync + dispatch from the stored payload?');">
+    <button type="submit">Retry event</button>
+  </form>
+
+  <h2>Payload</h2>
+  <pre class="pa-payload" th:text="${e.payload}">{}</pre>
+</main>
+</body>
+</html>

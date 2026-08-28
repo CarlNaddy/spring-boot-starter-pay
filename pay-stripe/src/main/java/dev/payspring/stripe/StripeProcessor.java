@@ -529,6 +529,18 @@ public class StripeProcessor implements PaymentProcessor {
         return eventMapper.toPayWebhookEvent(webhookVerifier.verify(rawBody, signatureHeader));
     }
 
+    /**
+     * The admin "retry" path: the payload was signature-verified when first
+     * received and stored, so re-deserialize it straight to a Stripe
+     * {@link com.stripe.model.Event} (no {@code Stripe-Signature} header is kept)
+     * and re-map it.
+     */
+    @Override
+    public PayWebhookEvent reparseStoredWebhook(String rawBody) {
+        return eventMapper.toPayWebhookEvent(
+                com.stripe.net.ApiResource.GSON.fromJson(rawBody, com.stripe.model.Event.class));
+    }
+
     // --- helpers ------------------------------------------------------
 
     private static RequestOptions options(IdempotencyKey key) {

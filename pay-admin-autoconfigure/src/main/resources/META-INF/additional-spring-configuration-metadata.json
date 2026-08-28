@@ -1,0 +1,42 @@
+{
+  "groups": [
+    {
+      "name": "pay.admin",
+      "type": "dev.payspring.admin.PayAdminProperties",
+      "sourceType": "dev.payspring.admin.PayAdminProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "pay.admin.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Master switch for the admin UI and its path-scoped security chain.",
+      "defaultValue": true
+    },
+    {
+      "name": "pay.admin.path",
+      "type": "java.lang.String",
+      "description": "Base path every admin route is mounted under. Must start with '/' and not end with one.",
+      "defaultValue": "/pay/admin"
+    },
+    {
+      "name": "pay.admin.required-authority",
+      "type": "java.lang.String",
+      "description": "Authority a principal must hold to reach any admin route. Matched with or without a ROLE_ prefix.",
+      "defaultValue": "ROLE_PAY_ADMIN"
+    },
+    {
+      "name": "pay.admin.read-only",
+      "type": "java.lang.Boolean",
+      "description": "When true, all mutating actions return 403 and their controls are hidden; browse views still work.",
+      "defaultValue": false
+    },
+    {
+      "name": "pay.admin.page-size",
+      "type": "java.lang.Integer",
+      "description": "Rows per page in every admin list view.",
+      "defaultValue": 25
+    }
+  ],
+  "hints": []
+}

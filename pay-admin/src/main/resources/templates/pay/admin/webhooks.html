@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Webhooks')}">
+<body>
+<main>
+  <h1>Webhook events</h1>
+  <form class="pa-filter" method="get" th:action="@{${adminBasePath} + '/webhooks'}">
+    <input type="text" name="type" placeholder="type e.g. SUBSCRIPTION_UPDATED" th:value="${type}">
+    <label><input type="checkbox" name="unprocessed" value="true" th:checked="${unprocessed}"> unprocessed only</label>
+    <button type="submit">Filter</button>
+  </form>
+  <table>
+    <thead><tr><th>Received</th><th>Processor</th><th>Type</th><th>Event id</th><th>Processed</th></tr></thead>
+    <tbody>
+      <tr th:each="e : ${page.content}">
+        <td><a th:href="@{${adminBasePath} + '/webhooks/' + ${e.id}}" th:text="${e.receivedAt}">2026</a></td>
+        <td th:text="${e.processor}">stripe</td>
+        <td th:text="${e.type}">SUBSCRIPTION_UPDATED</td>
+        <td th:text="${e.processorEventId}">evt_x</td>
+        <td th:text="${e.processed} ? 'yes' : 'no'">no</td>
+      </tr>
+      <tr th:if="${page.content.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+  <nav th:replace="~{pay/admin/fragments :: pager(${page}, ${adminBasePath} + '/webhooks')}"></nav>
+</main>
+</body>
+</html>

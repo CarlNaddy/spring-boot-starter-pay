@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Customer')}">
+<body>
+<main th:with="c=${detail.customer}">
+  <h1 th:text="|Customer ${c.email} ?: c.processorId|">Customer</h1>
+  <dl class="pa-detail">
+    <dt>Id</dt><dd th:text="${c.id}">uuid</dd>
+    <dt>Owner</dt><dd th:text="|${c.ownerType} #${c.ownerId}|">User #1</dd>
+    <dt>Processor</dt><dd th:text="|${c.processor} / ${c.processorId}|">stripe / cus_x</dd>
+    <dt>Email</dt><dd th:text="${c.email}">a@b.com</dd>
+    <dt>Name</dt><dd th:text="${c.name}">Ada</dd>
+    <dt>Currency</dt><dd th:text="${c.currency}">USD</dd>
+    <dt>Created</dt><dd th:text="${c.createdAt}">2026</dd>
+  </dl>
+
+  <h2>Subscriptions</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Price</th><th>Status</th><th>Qty</th><th>Period end</th></tr></thead>
+    <tbody>
+      <tr th:each="s : ${detail.subscriptions}">
+        <td><a th:href="@{${adminBasePath} + '/subscriptions/' + ${s.id}}" th:text="${s.id}">uuid</a></td>
+        <td th:text="${s.priceId}">price_x</td>
+        <td><span class="pa-status" th:text="${s.status}">ACTIVE</span></td>
+        <td th:text="${s.quantity}">1</td>
+        <td th:text="${s.currentPeriodEnd}">2026</td>
+      </tr>
+      <tr th:if="${detail.subscriptions.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+
+  <h2>Charges</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Amount</th><th>Refunded</th><th>Status</th><th>Created</th></tr></thead>
+    <tbody>
+      <tr th:each="ch : ${detail.charges}">
+        <td><a th:href="@{${adminBasePath} + '/charges/' + ${ch.id}}" th:text="${ch.id}">uuid</a></td>
+        <td th:text="${ch.amount}">USD 10.00</td>
+        <td th:text="${ch.amountRefunded}">USD 0.00</td>
+        <td><span class="pa-status" th:text="${ch.status}">SUCCEEDED</span></td>
+        <td th:text="${ch.createdAt}">2026</td>
+      </tr>
+      <tr th:if="${detail.charges.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+
+  <h2>Payment methods</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Type</th><th>Brand</th><th>Last 4</th><th>Default</th></tr></thead>
+    <tbody>
+      <tr th:each="pm : ${detail.paymentMethods}">
+        <td th:text="${pm.processorId}">pm_x</td>
+        <td th:text="${pm.type}">CARD</td>
+        <td th:text="${pm.brand}">visa</td>
+        <td th:text="${pm.last4}">4242</td>
+        <td th:text="${pm.default}">true</td>
+      </tr>
+      <tr th:if="${detail.paymentMethods.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+
+  <h2>Invoices</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Status</th><th>Due</th><th>Paid</th><th>Created</th></tr></thead>
+    <tbody>
+      <tr th:each="inv : ${detail.invoices}">
+        <td><a th:href="@{${adminBasePath} + '/invoices/' + ${inv.id}}" th:text="${inv.id}">uuid</a></td>
+        <td th:text="${inv.status}">paid</td>
+        <td th:text="${inv.amountDue}">USD 10.00</td>
+        <td th:text="${inv.amountPaid}">USD 10.00</td>
+        <td th:text="${inv.createdAt}">2026</td>
+      </tr>
+      <tr th:if="${detail.invoices.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

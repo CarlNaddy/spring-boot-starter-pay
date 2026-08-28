@@ -18,6 +18,8 @@ package dev.payspring.core.repository;
 import dev.payspring.core.model.PayWebhookEventLog;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Spring Data repository for {@link PayWebhookEventLog} (the webhook idempotency ledger). */
@@ -26,4 +28,15 @@ public interface PayWebhookEventLogRepository extends JpaRepository<PayWebhookEv
     Optional<PayWebhookEventLog> findByProcessorAndProcessorEventId(String processor, String processorEventId);
 
     boolean existsByProcessorAndProcessorEventId(String processor, String processorEventId);
+
+    /** Unprocessed deliveries; backs the admin dashboard's failed/pending webhook count. */
+    long countByProcessedAtIsNull();
+
+    Page<PayWebhookEventLog> findAllByOrderByReceivedAtDesc(Pageable pageable);
+
+    Page<PayWebhookEventLog> findByTypeOrderByReceivedAtDesc(String type, Pageable pageable);
+
+    Page<PayWebhookEventLog> findByProcessedAtIsNullOrderByReceivedAtDesc(Pageable pageable);
+
+    Page<PayWebhookEventLog> findByTypeAndProcessedAtIsNullOrderByReceivedAtDesc(String type, Pageable pageable);
 }

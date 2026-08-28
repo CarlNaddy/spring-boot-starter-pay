@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Charges')}">
+<body>
+<main>
+  <h1>Charges</h1>
+  <form class="pa-filter" method="get" th:action="@{${adminBasePath} + '/charges'}">
+    <input type="text" name="status" placeholder="status e.g. SUCCEEDED" th:value="${status}">
+    <button type="submit">Filter</button>
+  </form>
+  <table>
+    <thead><tr><th>Id</th><th>Customer</th><th>Amount</th><th>Refunded</th><th>Status</th><th>Created</th></tr></thead>
+    <tbody>
+      <tr th:each="ch : ${page.content}">
+        <td><a th:href="@{${adminBasePath} + '/charges/' + ${ch.id}}" th:text="${ch.id}">uuid</a></td>
+        <td><a th:href="@{${adminBasePath} + '/customers/' + ${ch.customer.id}}"
+               th:text="${ch.customer.email} ?: ${ch.customer.processorId}">cus</a></td>
+        <td th:text="${ch.amount}">USD 10.00</td>
+        <td th:text="${ch.amountRefunded}">USD 0.00</td>
+        <td><span class="pa-status" th:text="${ch.status}">SUCCEEDED</span></td>
+        <td th:text="${ch.createdAt}">2026</td>
+      </tr>
+      <tr th:if="${page.content.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(6)}"></tr>
+    </tbody>
+  </table>
+  <nav th:replace="~{pay/admin/fragments :: pager(${page}, ${adminBasePath} + '/charges')}"></nav>
+</main>
+</body>
+</html>

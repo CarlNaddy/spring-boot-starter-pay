@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Audit log')}">
+<body>
+<main>
+  <h1>Audit log</h1>
+  <table>
+    <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${page.content}">
+        <td th:text="${row.at}">2026</td>
+        <td th:text="${row.actor}">admin@x</td>
+        <td th:text="${row.action}">refund</td>
+        <td th:text="|${row.targetType} ${row.targetId}|">PayCharge uuid</td>
+        <td th:text="${row.details}">{}</td>
+      </tr>
+      <tr th:if="${page.content.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+  <nav th:replace="~{pay/admin/fragments :: pager(${page}, ${adminBasePath} + '/audit')}"></nav>
+</main>
+</body>
+</html>

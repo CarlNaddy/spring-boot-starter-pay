@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Pagination control. `page` is a Spring Data Page; `baseUrl` is an absolute path. -->
+<nav class="pa-pager" th:fragment="pager(page, baseUrl)" th:if="${page != null and page.totalPages > 1}">
+  <a th:if="${!page.first}" th:href="@{${baseUrl}(page=${page.number - 1})}">&larr; Prev</a>
+  <span th:text="|Page ${page.number + 1} of ${page.totalPages} (${page.totalElements} total)|">Page 1 of 1</span>
+  <a th:if="${!page.last}" th:href="@{${baseUrl}(page=${page.number + 1})}">Next &rarr;</a>
+</nav>
+
+<!-- Empty-state row. `cols` is the column count of the enclosing table. -->
+<tr th:fragment="empty(cols)">
+  <td th:attr="colspan=${cols}" class="pa-empty">Nothing to show.</td>
+</tr>
+
+</body>
+</html>

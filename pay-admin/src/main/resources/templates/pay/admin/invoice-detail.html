@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Invoice')}">
+<body>
+<main th:with="inv=${invoice}">
+  <h1 th:text="|Invoice ${inv.id}|">Invoice</h1>
+  <dl class="pa-detail">
+    <dt>Customer</dt>
+    <dd><a th:href="@{${adminBasePath} + '/customers/' + ${inv.customer.id}}"
+           th:text="${inv.customer.email} ?: ${inv.customer.processorId}">cus</a></dd>
+    <dt>Subscription</dt>
+    <dd th:if="${inv.subscription != null}">
+      <a th:href="@{${adminBasePath} + '/subscriptions/' + ${inv.subscription.id}}"
+         th:text="${inv.subscription.id}">uuid</a>
+    </dd>
+    <dd th:if="${inv.subscription == null}">—</dd>
+    <dt>Processor id</dt><dd th:text="${inv.processorId}">in_x</dd>
+    <dt>Status</dt><dd th:text="${inv.status}">paid</dd>
+    <dt>Amount due</dt><dd th:text="${inv.amountDue}">USD 10.00</dd>
+    <dt>Amount paid</dt><dd th:text="${inv.amountPaid}">USD 10.00</dd>
+    <dt>Hosted URL</dt>
+    <dd><a th:if="${inv.hostedInvoiceUrl}" th:href="${inv.hostedInvoiceUrl}" th:text="${inv.hostedInvoiceUrl}">link</a></dd>
+    <dt>Period</dt><dd th:text="|${inv.periodStart} → ${inv.periodEnd}|">—</dd>
+    <dt>Created</dt><dd th:text="${inv.createdAt}">2026</dd>
+  </dl>
+</main>
+</body>
+</html>

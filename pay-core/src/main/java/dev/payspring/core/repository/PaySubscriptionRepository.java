@@ -17,9 +17,12 @@ package dev.payspring.core.repository;
 
 import dev.payspring.core.model.PaySubscription;
 import dev.payspring.core.model.PaySubscription.SubscriptionStatus;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Spring Data repository for {@link PaySubscription}. */
@@ -31,4 +34,15 @@ public interface PaySubscriptionRepository extends JpaRepository<PaySubscription
 
     /** Count subscriptions in a given status — backs the {@code pay.subscriptions.active} gauge. */
     long countByStatus(SubscriptionStatus status);
+
+    /** Subscriptions in any of the given statuses; backs the admin dashboard's approximate MRR. */
+    List<PaySubscription> findByStatusIn(Collection<SubscriptionStatus> statuses);
+
+    /** Subscriptions for one customer, newest first; backs the admin customer-detail view. */
+    List<PaySubscription> findByCustomer_IdOrderByCreatedAtDesc(UUID customerId);
+
+    /** Paged subscriptions filtered by status; backs the admin subscription list. */
+    Page<PaySubscription> findByStatus(SubscriptionStatus status, Pageable pageable);
+
+    Page<PaySubscription> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

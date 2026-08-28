@@ -19,6 +19,8 @@ import dev.payspring.core.model.PayCustomer;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Spring Data repository for {@link PayCustomer}. */
@@ -29,4 +31,12 @@ public interface PayCustomerRepository extends JpaRepository<PayCustomer, UUID> 
     Optional<PayCustomer> findByOwnerTypeAndOwnerIdAndProcessor(String ownerType, String ownerId, String processor);
 
     List<PayCustomer> findByOwnerTypeAndOwnerId(String ownerType, String ownerId);
+
+    /** Paged customers whose email contains {@code email} (case-insensitive); backs the admin customer list. */
+    Page<PayCustomer> findByEmailContainingIgnoreCase(String email, Pageable pageable);
+
+    /** Paged customers on one processor; backs the admin customer list. */
+    Page<PayCustomer> findByProcessor(String processor, Pageable pageable);
+
+    Page<PayCustomer> findByOwnerType(String ownerType, Pageable pageable);
 }

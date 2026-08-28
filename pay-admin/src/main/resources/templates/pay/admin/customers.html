@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Customers')}">
+<body>
+<main>
+  <h1>Customers</h1>
+  <form class="pa-filter" method="get" th:action="@{${adminBasePath} + '/customers'}">
+    <input type="text" name="email" placeholder="email contains" th:value="${email}">
+    <input type="text" name="processor" placeholder="processor" th:value="${processor}">
+    <button type="submit">Filter</button>
+  </form>
+  <table>
+    <thead><tr><th>Email</th><th>Owner</th><th>Processor</th><th>Processor id</th><th>Created</th></tr></thead>
+    <tbody>
+      <tr th:each="c : ${page.content}">
+        <td><a th:href="@{${adminBasePath} + '/customers/' + ${c.id}}" th:text="${c.email} ?: '(no email)'">a@b.com</a></td>
+        <td th:text="|${c.ownerType} #${c.ownerId}|">User #1</td>
+        <td th:text="${c.processor}">stripe</td>
+        <td th:text="${c.processorId}">cus_x</td>
+        <td th:text="${c.createdAt}">2026</td>
+      </tr>
+      <tr th:if="${page.content.isEmpty()}" th:replace="~{pay/admin/fragments :: empty(5)}"></tr>
+    </tbody>
+  </table>
+  <nav th:replace="~{pay/admin/fragments :: pager(${page}, ${adminBasePath} + '/customers')}"></nav>
+</main>
+</body>
+</html>

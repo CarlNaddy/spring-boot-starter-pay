@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Dashboard')}">
+<body>
+<main>
+  <h1>Dashboard</h1>
+
+  <div class="pa-cards">
+    <div class="pa-card">
+      <div class="pa-metric" th:text="${view.activeSubscriptions}">0</div>
+      <div class="pa-label">Active subscriptions</div>
+    </div>
+    <div class="pa-card">
+      <div class="pa-metric"
+           th:text="|${view.mrrCurrency} ${#numbers.formatDecimal(view.mrrApproxCents / 100.0, 1, 2)}|">USD 0.00</div>
+      <div class="pa-label">MRR (approx)</div>
+      <div class="pa-label" th:if="${view.mrrExcludedNoPrice > 0}"
+           th:text="|${view.mrrExcludedNoPrice} excluded — no local price|">0 excluded</div>
+    </div>
+    <div class="pa-card">
+      <div class="pa-metric" th:text="${view.webhooksUnprocessed}">0</div>
+      <div class="pa-label">Unprocessed webhooks</div>
+    </div>
+  </div>
+
+  <h2>Charges — last 30 days</h2>
+  <table>
+    <thead><tr><th>Status</th><th>Count</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr th:each="entry : ${view.chargeCounts}">
+        <td th:text="${entry.key}">SUCCEEDED</td>
+        <td th:text="${entry.value}">0</td>
+        <td th:text="${#numbers.formatDecimal(view.chargeTotalsCents.get(entry.key) / 100.0, 1, 2)}">0.00</td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

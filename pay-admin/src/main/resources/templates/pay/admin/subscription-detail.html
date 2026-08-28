@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{pay/admin/layout :: page(~{::main}, 'Subscription')}">
+<body>
+<main th:with="s=${subscription}">
+  <h1 th:text="|Subscription ${s.id}|">Subscription</h1>
+  <dl class="pa-detail">
+    <dt>Customer</dt>
+    <dd><a th:href="@{${adminBasePath} + '/customers/' + ${s.customer.id}}"
+           th:text="${s.customer.email} ?: ${s.customer.processorId}">cus</a></dd>
+    <dt>Processor id</dt><dd th:text="${s.processorId}">sub_x</dd>
+    <dt>Price</dt><dd th:text="${s.priceId}">price_x</dd>
+    <dt>Name</dt><dd th:text="${s.name}">default</dd>
+    <dt>Status</dt><dd th:text="${s.status}">ACTIVE</dd>
+    <dt>Quantity</dt><dd th:text="${s.quantity}">1</dd>
+    <dt>Cancel at period end</dt><dd th:text="${s.cancelAtPeriodEnd}">false</dd>
+    <dt>Current period end</dt><dd th:text="${s.currentPeriodEnd}">2026</dd>
+    <dt>Trial ends</dt><dd th:text="${s.trialEndsAt}">—</dd>
+    <dt>Ended</dt><dd th:text="${s.endedAt}">—</dd>
+  </dl>
+
+  <h2>Actions</h2>
+  <div th:if="${adminReadOnly}"><em>Read-only mode — actions disabled.</em></div>
+  <div th:unless="${adminReadOnly}" th:with="base=${adminBasePath} + '/subscriptions/' + ${s.id}">
+    <form class="pa-inline" method="post" th:action="@{${base} + '/cancel'}"
+          onsubmit="return confirm('Cancel this subscription now?');">
+      <input type="hidden" name="atPeriodEnd" value="false">
+      <button class="pa-danger" type="submit">Cancel now</button>
+    </form>
+    <form class="pa-inline" method="post" th:action="@{${base} + '/cancel'}"
+          onsubmit="return confirm('Cancel at period end?');">
+      <input type="hidden" name="atPeriodEnd" value="true">
+      <button type="submit">Cancel at period end</button>
+    </form>
+    <form class="pa-inline" method="post" th:action="@{${base} + '/swap'}"
+          onsubmit="return confirm('Swap plan?');">
+      <input type="text" name="priceId" placeholder="new price id" required>
+      <button type="submit">Swap plan</button>
+    </form>
+    <form class="pa-inline" method="post" th:action="@{${base} + '/resume'}"
+          onsubmit="return confirm('Resume this subscription?');">
+      <button type="submit">Resume</button>
+    </form>
+    <form class="pa-inline" method="post" th:action="@{${base} + '/pause'}"
+          onsubmit="return confirm('Pause billing?');">
+      <button type="submit">Pause</button>
+    </form>
+    <form class="pa-inline" method="post" th:action="@{${base} + '/unpause'}"
+          onsubmit="return confirm('Unpause billing?');">
+      <button type="submit">Unpause</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

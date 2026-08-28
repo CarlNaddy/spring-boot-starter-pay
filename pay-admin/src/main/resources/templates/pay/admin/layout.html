@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(content, title)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|Pay Admin · ${title}|">Pay Admin</title>
+  <link rel="stylesheet" th:href="@{${adminBasePath} + '/admin.css'}">
+</head>
+<body>
+<header class="pa-header">
+  <a class="pa-brand" th:href="@{${adminBasePath}}">Pay Admin</a>
+  <nav class="pa-nav">
+    <a th:href="@{${adminBasePath}}">Dashboard</a>
+    <a th:href="@{${adminBasePath} + '/customers'}">Customers</a>
+    <a th:href="@{${adminBasePath} + '/subscriptions'}">Subscriptions</a>
+    <a th:href="@{${adminBasePath} + '/charges'}">Charges</a>
+    <a th:href="@{${adminBasePath} + '/invoices'}">Invoices</a>
+    <a th:href="@{${adminBasePath} + '/webhooks'}">Webhooks</a>
+    <a th:href="@{${adminBasePath} + '/audit'}">Audit</a>
+  </nav>
+  <span class="pa-actor">
+    <span th:text="${adminActor}">operator</span>
+    <span th:if="${adminReadOnly}" class="pa-badge">read-only</span>
+  </span>
+</header>
+<div class="pa-flash" th:if="${flash}" th:text="${flash}">done</div>
+<main class="pa-main" th:replace="${content}">
+  <p>Page content.</p>
+</main>
+<footer class="pa-footer">spring-boot-starter-pay · admin</footer>
+</body>
+</html>
