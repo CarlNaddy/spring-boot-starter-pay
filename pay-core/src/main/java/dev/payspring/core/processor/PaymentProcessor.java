@@ -48,6 +48,14 @@ import java.util.List;
  * accept a caller-supplied {@link IdempotencyKey}. The adapter forwards it to the
  * provider so a retried application call cannot double-charge. The key must be
  * deterministic for the logical operation; pass {@code null} to opt out.</p>
+ *
+ * <h2>Processor selection</h2>
+ * <p>Application code does not pick a processor directly; it asks the
+ * {@link PaymentProcessorRegistry}. Operations on an existing
+ * {@link PayCustomer} use the processor named by {@link PayCustomer#getProcessor()}
+ * ({@code registry.forCustomer(customer)}); creating a new customer uses
+ * {@link PaymentProcessorRegistry#getDefault()}. A customer never changes
+ * processor implicitly.</p>
  */
 public interface PaymentProcessor {
 
