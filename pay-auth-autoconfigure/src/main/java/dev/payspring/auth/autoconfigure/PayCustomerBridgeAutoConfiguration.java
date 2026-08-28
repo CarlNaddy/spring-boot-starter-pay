@@ -15,50 +15,90 @@
  */
 package dev.payspring.auth.autoconfigure;
 
-import dev.payspring.auth.model.PayUser;
+import dev.payspring.auth.event.PayUserRegisteredEvent;
 import dev.payspring.core.model.CustomerParams;
 import dev.payspring.core.processor.PaymentProcessor;
+import dev.payspring.core.processor.PaymentProcessorRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.event.EventListener;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Bridges the two starters: if both {@code pay-auth} and {@code pay} (payments)
- * are on the classpath and a {@link PaymentProcessor} bean exists, automatically
- * create a {@code PayCustomer} whenever a new {@link PayUser} registers. Purely
- * additive — remove this class's jar and nothing else breaks.
+ * The optional {@code PayUser → PayCustomer} bridge: when a payments processor is
+ * on the classpath, a newly registered user gets a {@code PayCustomer}
+ * ({@code ownerType = "PayUser"}) created <em>after</em> the registration
+ * transaction commits.
+ *
+ * <p>{@code findOrCreateCustomer} is itself idempotent on
+ * {@code (ownerType, ownerId, processor)}, so a redelivered event never
+ * double-creates. A processor failure is logged and swallowed — a Stripe outage
+ * must not fail user registration. With the payments jars absent this
+ * autoconfiguration backs off and auth is unaffected.</p>
  */
-@AutoConfiguration
+@AutoConfiguration(after = PayAuthAutoConfiguration.class)
 @ConditionalOnClass(PaymentProcessor.class)
 @ConditionalOnBean(PaymentProcessor.class)
 public class PayCustomerBridgeAutoConfiguration {
 
     @Bean
-    public PayUserRegisteredListener payUserRegisteredListener(PaymentProcessor processor) {
-        return new PayUserRegisteredListener(processor);
+    @ConditionalOnMissingBean
+    public PayUserCustomerBridge payUserCustomerBridge(
+            org.springframework.beans.factory.ObjectProvider<PaymentProcessorRegistry> registry,
+            org.springframework.beans.factory.ObjectProvider<PaymentProcessor> processor) {
+        return new PayUserCustomerBridge(registry, processor);
     }
 
-    /**
-     * Listens for {@link dev.payspring.auth.event.PayUserRegisteredEvent}
-     * (published by PayRegistrationService — see pay-auth) after the
-     * registration transaction commits, and provisions a processor customer.
-     */
-    public static class PayUserRegisteredListener {
+    /** Listens for {@link PayUserRegisteredEvent} after commit and provisions the customer. */
+    public static class PayUserCustomerBridge {
 
-        private final PaymentProcessor processor;
+        private static final Logger log = LoggerFactory.getLogger(PayUserCustomerBridge.class);
 
-        public PayUserRegisteredListener(PaymentProcessor processor) {
+        private final org.springframework.beans.factory.ObjectProvider<PaymentProcessorRegistry> registry;
+        private final org.springframework.beans.factory.ObjectProvider<PaymentProcessor> processor;
+
+        public PayUserCustomerBridge(
+                org.springframework.beans.factory.ObjectProvider<PaymentProcessorRegistry> registry,
+                org.springframework.beans.factory.ObjectProvider<PaymentProcessor> processor) {
+            this.registry = registry;
             this.processor = processor;
         }
 
-        @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-        public void onUserRegistered(dev.payspring.auth.event.PayUserRegisteredEvent event) {
-            processor.findOrCreateCustomer(new CustomerParams(
-                    "PayUser", event.userId().toString(), event.email(), null));
+        @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+        @Transactional(propagation = Propagation.REQUIRES_NEW)
+        public void onUserRegistered(PayUserRegisteredEvent event) {
+            PaymentProcessor target = resolveProcessor();
+            if (target == null) {
+                return;
+            }
+            try {
+                target.findOrCreateCustomer(new CustomerParams(
+                        "PayUser", event.userId().toString(), event.email(), null));
+                log.debug("Bridged PayUser {} to a {} customer", event.userId(), target.name());
+            } catch (RuntimeException e) {
+                log.error("Failed to create a PayCustomer for PayUser {} — registration still succeeded",
+                        event.userId(), e);
+            }
+        }
+
+        private PaymentProcessor resolveProcessor() {
+            PaymentProcessorRegistry reg = registry.getIfAvailable();
+            if (reg != null) {
+                try {
+                    return reg.getDefault();
+                } catch (RuntimeException e) {
+                    log.debug("No default PaymentProcessor for the customer bridge: {}", e.getMessage());
+                    return null;
+                }
+            }
+            return processor.getIfAvailable();
         }
     }
 }

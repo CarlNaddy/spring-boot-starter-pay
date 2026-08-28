@@ -1,1 +1,4 @@
+dev.payspring.auth.autoconfigure.PayAuthMailAutoConfiguration
 dev.payspring.auth.autoconfigure.PayAuthAutoConfiguration
+dev.payspring.auth.autoconfigure.PayAuthSecurityAutoConfiguration
+dev.payspring.auth.autoconfigure.PayCustomerBridgeAutoConfiguration

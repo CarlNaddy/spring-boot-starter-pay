@@ -3,7 +3,11 @@
 -- These migrations ship inside the pay-auth-autoconfigure jar. Add the location
 -- to the host application's Flyway config, e.g.:
 --
---   spring.flyway.locations=classpath:db/migration,classpath:db/migration/pay_auth
+--   spring.flyway.locations=classpath:db/migration,classpath:db/migration/pay,classpath:db/migration/pay_auth
+--
+-- Flyway shares one version namespace across every configured location, so the
+-- starters use disjoint version bands: payments V1..V99, auth V100..V199,
+-- admin V200..V299.
 --
 -- Dialect: PostgreSQL. Verification and password-reset tokens are stored as-is
 -- in v1 (single-use, short TTL); hashing at rest is a v1.1 change that keeps the
