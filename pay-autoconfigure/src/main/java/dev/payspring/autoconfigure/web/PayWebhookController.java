@@ -17,59 +17,112 @@ package dev.payspring.autoconfigure.web;
 
 import dev.payspring.core.event.PayEventDispatcher;
 import dev.payspring.core.event.PayWebhookEvent;
-import dev.payspring.core.exception.InvalidWebhookException;
+import dev.payspring.core.exception.PayInvalidWebhookSignatureException;
 import dev.payspring.core.processor.PaymentProcessor;
+import dev.payspring.core.processor.PaymentProcessorRegistry;
+import dev.payspring.core.webhook.WebhookIdempotencyGuard;
+import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Default catch-all webhook receiver. Auto-registered when a
- * {@link PaymentProcessor} bean is present and {@code pay.auto-webhook-endpoint}
- * is not disabled. Signature verification happens inside
- * {@link PaymentProcessor#parseWebhook}, so this controller never trusts the
- * body until the processor has validated it.
+ * The catch-all provider webhook receiver, mounted at
+ * {@code POST ${pay.webhook-path}/{processorName}}. The URL's last segment
+ * selects the {@link PaymentProcessor} via the {@link PaymentProcessorRegistry},
+ * so one endpoint serves every processor.
  *
- * <p><b>Important:</b> this endpoint must be excluded from CSRF protection and
- * from any authentication filter chain in Spring Security, since it's called
- * by the payment provider, not a logged-in user. See the sample app's
- * SecurityConfig for the {@code permitAll()} + CSRF-ignore pattern.</p>
+ * <h2>Status contract</h2>
+ * <ul>
+ *   <li>{@code 404} — no processor registered under {@code processorName}</li>
+ *   <li>{@code 400} — signature verification failed (logged at warn, body not logged)</li>
+ *   <li>{@code 409} — this event id was already received (no dispatch)</li>
+ *   <li>{@code 500} — an unexpected failure in the idempotency guard, parsing, or
+ *       the dispatcher itself (the provider will retry)</li>
+ *   <li>{@code 200} — success, <em>including when a domain {@code @EventListener}
+ *       throws</em></li>
+ * </ul>
+ *
+ * <h2>Why a broken listener still returns 200</h2>
+ * <p>Providers redeliver on any non-2xx response, indefinitely. If a bug in a
+ * host {@code @EventListener} caused a 500, the provider would hammer the endpoint
+ * forever and every redelivery would hit the same bug. So a listener exception is
+ * logged at error and the event is still marked processed — the provider stops,
+ * and the operator fixes the listener and replays from the dashboard if needed.
+ * Listener isolation is provided by the {@code ErrorHandler} on the application
+ * event multicaster (see {@code PayAutoConfiguration}); failures inside the
+ * dispatcher's own work still propagate and produce a 500.</p>
+ *
+ * <p>This endpoint is called by the provider, not a logged-in user — exclude it
+ * from CSRF and authentication in Spring Security ({@code permitAll()}).</p>
  */
 @RestController
 public class PayWebhookController {
 
     private static final Logger log = LoggerFactory.getLogger(PayWebhookController.class);
 
-    private final PaymentProcessor processor;
+    private final PaymentProcessorRegistry registry;
     private final PayEventDispatcher dispatcher;
-    private final String basePath;
+    private final WebhookIdempotencyGuard idempotencyGuard;
+    private final PayWebhookObserver observer;
 
-    public PayWebhookController(PaymentProcessor processor, PayEventDispatcher dispatcher, String basePath) {
-        this.processor = processor;
+    public PayWebhookController(PaymentProcessorRegistry registry, PayEventDispatcher dispatcher,
+            WebhookIdempotencyGuard idempotencyGuard, PayWebhookObserver observer) {
+        this.registry = registry;
         this.dispatcher = dispatcher;
-        this.basePath = basePath;
+        this.idempotencyGuard = idempotencyGuard;
+        this.observer = observer;
     }
 
     @PostMapping("${pay.webhook-path:/pay/webhooks}/{processorName}")
-    public ResponseEntity<Void> receive(@PathVariable String processorName,
-                                          @RequestBody String rawBody,
-                                          @RequestHeader(value = "Stripe-Signature", required = false) String stripeSignature,
-                                          @RequestHeader(value = "X-Signature", required = false) String genericSignature) {
-        if (!processor.name().equalsIgnoreCase(processorName)) {
+    public ResponseEntity<Void> receive(
+            @PathVariable String processorName,
+            @RequestBody(required = false) byte[] rawBody,
+            @RequestHeader(value = "Stripe-Signature", required = false) String stripeSignature,
+            @RequestHeader(value = "Pay-Signature", required = false) String genericSignature) {
+
+        PaymentProcessor processor = registry.find(processorName).orElse(null);
+        if (processor == null) {
+            log.debug("Webhook for unknown processor '{}'", processorName);
             return ResponseEntity.notFound().build();
         }
 
+        String body = rawBody == null ? "" : new String(rawBody, StandardCharsets.UTF_8);
         String signature = stripeSignature != null ? stripeSignature : genericSignature;
 
+        PayWebhookEvent event;
         try {
-            PayWebhookEvent event = processor.parseWebhook(rawBody, signature);
-            dispatcher.dispatch(event);
-            return ResponseEntity.ok().build();
-        } catch (InvalidWebhookException e) {
-            log.warn("Rejected invalid webhook from {}: {}", processorName, e.getMessage());
+            event = processor.parseWebhook(body, signature);
+        } catch (PayInvalidWebhookSignatureException e) {
+            log.warn("Rejected webhook for '{}': signature verification failed", processorName);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (RuntimeException e) {
+            log.error("Failed to parse webhook for '{}'", processorName, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+
+        String eventId = event.processorEventId();
+        try {
+            boolean fresh = idempotencyGuard.markReceived(
+                    processor.name(), eventId, event.type().name(), body);
+            if (!fresh) {
+                log.debug("Duplicate webhook {} for '{}' — already received", eventId, processorName);
+                return ResponseEntity.status(HttpStatus.CONFLICT).build();
+            }
+
+            observer.observe(processor.name(), event, () -> dispatcher.dispatch(event, body));
+            idempotencyGuard.markProcessed(processor.name(), eventId);
+            return ResponseEntity.ok().build();
+        } catch (RuntimeException e) {
+            log.error("Webhook processing failed for '{}' event {} — returning 500 so the provider retries",
+                    processorName, eventId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 }
