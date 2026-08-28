@@ -13,7 +13,6 @@ dependencies {
     api("org.springframework.boot:spring-boot-starter-web")
 
     compileOnly("org.springframework.boot:spring-boot-starter-actuator")
-    compileOnly("org.springframework:spring-context-support")
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("org.flywaydb:flyway-core")
 
@@ -26,8 +25,10 @@ dependencies {
     testImplementation("io.micrometer:micrometer-core")
     testImplementation("org.flywaydb:flyway-core")
     testImplementation("org.flywaydb:flyway-database-postgresql")
-    testImplementation(libs.testcontainers.postgresql)
-    testImplementation(libs.testcontainers.junit)
     testImplementation("org.postgresql:postgresql")
+    // Real PostgreSQL for the integration test, no Docker required: an in-process
+    // server from a downloaded binary (cached under ~/.embedded-pg).
+    testImplementation(platform("io.zonky.test.postgres:embedded-postgres-binaries-bom:16.2.0"))
+    testImplementation("io.zonky.test:embedded-postgres:2.0.7")
     testImplementation(libs.wiremock)
 }

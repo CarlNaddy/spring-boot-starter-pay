@@ -17,14 +17,15 @@ package dev.payspring.autoconfigure.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.payspring.core.event.PayRawWebhookEvent;
 import dev.payspring.core.event.PaySubscriptionEvent;
+import dev.payspring.core.event.PayWebhookEvent;
 import dev.payspring.core.model.PayCustomer;
 import dev.payspring.core.model.PaySubscription;
 import dev.payspring.core.processor.PaymentProcessor;
 import dev.payspring.core.processor.PaymentProcessorRegistry;
 import dev.payspring.core.processor.fake.FakePaymentProcessor;
 import dev.payspring.core.processor.fake.FakeWebhooks;
-import dev.payspring.core.event.PayWebhookEvent;
 import dev.payspring.core.repository.PayChargeRepository;
 import dev.payspring.core.repository.PayCustomerRepository;
 import dev.payspring.core.repository.PayInvoiceRepository;
@@ -33,9 +34,15 @@ import dev.payspring.core.repository.PayPriceRepository;
 import dev.payspring.core.repository.PaySubscriptionRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -47,16 +54,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * End-to-end: real Spring context, real PostgreSQL (Testcontainers), the in-jar
- * Flyway migration, and the webhook endpoint. Skipped — not failed — when Docker
- * is unavailable.
+ * End-to-end: real Spring context, real PostgreSQL (an in-process server via
+ * {@code embedded-postgres} — no Docker), the in-jar Flyway migration validated
+ * against the entities ({@code ddl-auto=validate}), and the webhook endpoint.
  */
-@Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -67,14 +70,26 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         })
 class PaymentsIntegrationTest {
 
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    private static final EmbeddedPostgres POSTGRES = start();
+
+    private static EmbeddedPostgres start() {
+        try {
+            return EmbeddedPostgres.start();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not start embedded PostgreSQL", e);
+        }
+    }
+
+    @AfterAll
+    static void stopPostgres() throws IOException {
+        POSTGRES.close();
+    }
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl("postgres", "postgres"));
+        registry.add("spring.datasource.username", () -> "postgres");
+        registry.add("spring.datasource.password", () -> "postgres");
     }
 
     @SpringBootApplication
@@ -107,7 +122,7 @@ class PaymentsIntegrationTest {
         }
 
         @EventListener
-        void alwaysThrows(dev.payspring.core.event.PayRawWebhookEvent event) {
+        void alwaysThrows(PayRawWebhookEvent event) {
             throw new IllegalStateException("deliberately broken listener for " + event.processorEventId());
         }
     }
@@ -128,7 +143,7 @@ class PaymentsIntegrationTest {
     @Test
     void migrationCreatesEverySevenTableWithItsUniqueIndexes() throws Exception {
         try (var connection = dataSource.getConnection(); var st = connection.createStatement()) {
-            var tables = new java.util.HashSet<String>();
+            Set<String> tables = new HashSet<>();
             try (var rs = st.executeQuery(
                     "select table_name from information_schema.tables where table_schema = 'public'")) {
                 while (rs.next()) {
@@ -138,18 +153,23 @@ class PaymentsIntegrationTest {
             assertThat(tables).contains("pay_customers", "pay_charges", "pay_subscriptions",
                     "pay_payment_methods", "pay_invoices", "pay_prices", "pay_webhook_event_log");
 
-            try (var rs = st.executeQuery(
-                    "select indexdef from pg_indexes where tablename = 'pay_webhook_event_log'")) {
-                boolean unique = false;
-                while (rs.next()) {
-                    String def = rs.getString(1).toLowerCase();
-                    if (def.contains("unique") && def.contains("processor_event_id")) {
-                        unique = true;
-                    }
+            assertThat(hasUniqueIndex(st, "pay_webhook_event_log", "processor_event_id"))
+                    .as("unique (processor, processor_event_id) on pay_webhook_event_log").isTrue();
+            assertThat(hasUniqueIndex(st, "pay_prices", "processor_id"))
+                    .as("unique (processor, processor_id) on pay_prices").isTrue();
+        }
+    }
+
+    private static boolean hasUniqueIndex(java.sql.Statement st, String table, String column) throws Exception {
+        try (var rs = st.executeQuery("select indexdef from pg_indexes where tablename = '" + table + "'")) {
+            while (rs.next()) {
+                String def = rs.getString(1).toLowerCase();
+                if (def.contains("unique") && def.contains(column)) {
+                    return true;
                 }
-                assertThat(unique).as("unique (processor, processor_event_id) index").isTrue();
             }
         }
+        return false;
     }
 
     @Test
@@ -166,7 +186,7 @@ class PaymentsIntegrationTest {
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(listener.subscriptionEvents).hasSize(1);
 
-        // A broken PayRawWebhookEvent listener fired but the delivery still succeeded.
+        // A deliberately broken PayRawWebhookEvent listener fired, yet the delivery still 200s.
         ResponseEntity<Void> replay = rest.postForEntity("/pay/webhooks/fake", body, Void.class);
         assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(listener.subscriptionEvents).hasSize(1);

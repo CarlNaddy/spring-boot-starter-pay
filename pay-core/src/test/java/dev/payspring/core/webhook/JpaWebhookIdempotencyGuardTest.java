@@ -43,13 +43,32 @@ class JpaWebhookIdempotencyGuardTest {
 
     @Test
     void firstDeliveryIsClaimed() {
-        when(repository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.findByProcessorAndProcessorEventId("stripe", "evt_1")).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         assertThat(guard.markReceived("stripe", "evt_1", "charge.succeeded", "{}")).isTrue();
     }
 
     @Test
-    void duplicateDeliveryDetectedViaConstraintViolation() {
-        when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("uq"));
+    void alreadyProcessedDeliveryIsSkipped() {
+        PayWebhookEventLog processed = new PayWebhookEventLog("stripe", "evt_1", "t", "{}");
+        processed.markProcessed(java.time.Instant.now());
+        when(repository.findByProcessorAndProcessorEventId("stripe", "evt_1")).thenReturn(Optional.of(processed));
+
+        assertThat(guard.markReceived("stripe", "evt_1", "charge.succeeded", "{}")).isFalse();
+    }
+
+    @Test
+    void receivedButUnfinishedDeliveryIsAllowedToRunAgain() {
+        PayWebhookEventLog unfinished = new PayWebhookEventLog("stripe", "evt_1", "t", "{}");
+        when(repository.findByProcessorAndProcessorEventId("stripe", "evt_1")).thenReturn(Optional.of(unfinished));
+
+        assertThat(guard.markReceived("stripe", "evt_1", "charge.succeeded", "{}")).isTrue();
+    }
+
+    @Test
+    void concurrentInsertRaceIsDetectedViaConstraintViolation() {
+        when(repository.findByProcessorAndProcessorEventId("stripe", "evt_1")).thenReturn(Optional.empty());
+        when(repository.save(any())).thenThrow(new DataIntegrityViolationException("uq"));
         assertThat(guard.markReceived("stripe", "evt_1", "charge.succeeded", "{}")).isFalse();
     }
 

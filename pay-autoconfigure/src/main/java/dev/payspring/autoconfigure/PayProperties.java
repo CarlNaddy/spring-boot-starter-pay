@@ -19,14 +19,13 @@ import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
-import org.springframework.validation.annotation.Validated;
 
 /**
  * Everything under the {@code pay.*} namespace. Invalid combinations are caught
- * at startup by {@link #validate()} rather than surfacing as an NPE on the first
- * charge.
+ * at startup by {@link #validate()} (a plain {@code @PostConstruct} check, so no
+ * Bean Validation provider is required) rather than surfacing as an NPE on the
+ * first charge.
  */
-@Validated
 @ConfigurationProperties(prefix = "pay")
 public class PayProperties {
 

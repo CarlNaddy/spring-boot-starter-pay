@@ -26,8 +26,10 @@ import dev.payspring.core.repository.PayInvoiceRepository;
 import dev.payspring.core.repository.PayPaymentMethodRepository;
 import dev.payspring.core.repository.PayPriceRepository;
 import dev.payspring.core.repository.PaySubscriptionRepository;
+import com.stripe.model.Event;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class PayFakeProcessorAutoConfigurationTest {
@@ -54,6 +56,16 @@ class PayFakeProcessorAutoConfigurationTest {
         // com.stripe.model.Event is on the test classpath (pay-stripe is a test dep)
         // and pay.default-processor is unset, so the fake auto-config backs off.
         runner.run(context -> assertThat(context).doesNotHaveBean("fakePaymentProcessor"));
+    }
+
+    @Test
+    void fakeProcessorIsTheSoleProcessorWhenTheStripeSdkIsAbsent() {
+        // Hide com.stripe.model.Event so the @Conditional's classpath check fires,
+        // matching an app that pulls pay-starter without pay-stripe.
+        runner.withClassLoader(new FilteredClassLoader(Event.class)).run(context -> {
+            assertThat(context).hasSingleBean(PaymentProcessor.class);
+            assertThat(context.getBean(PaymentProcessor.class)).isInstanceOf(FakePaymentProcessor.class);
+        });
     }
 
     @Test

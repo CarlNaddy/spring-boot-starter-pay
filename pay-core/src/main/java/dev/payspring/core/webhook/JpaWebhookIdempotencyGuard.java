@@ -21,18 +21,17 @@ import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@link WebhookIdempotencyGuard} backed by {@link PayWebhookEventLog}. The unique
- * {@code (processor, processor_event_id)} constraint is the real guard:
- * {@link #markReceived} attempts an insert and treats a constraint violation as
- * "already received" rather than pre-checking with a {@code SELECT} (which
- * races two concurrent first deliveries).
+ * {@link WebhookIdempotencyGuard} backed by {@link PayWebhookEventLog}.
  *
- * <p>{@link #markReceived} runs in its own transaction so a caught constraint
- * violation does not poison the caller's transaction.</p>
+ * <p>{@link #markReceived} checks for an existing row first: a row that is
+ * already <em>processed</em> means "duplicate — skip" ({@code false}); a row that
+ * was received but never finished (a crash mid-dispatch) is allowed to run again
+ * ({@code true}). Absent a row it inserts one; the unique
+ * {@code (processor, processor_event_id)} index is the backstop for a genuine
+ * race between two first deliveries.</p>
  */
 public class JpaWebhookIdempotencyGuard implements WebhookIdempotencyGuard {
 
@@ -53,13 +52,24 @@ public class JpaWebhookIdempotencyGuard implements WebhookIdempotencyGuard {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public boolean markReceived(String processor, String eventId, String type, String payload) {
+        var existing = repository.findByProcessorAndProcessorEventId(processor, eventId);
+        if (existing.isPresent()) {
+            boolean processed = existing.get().isProcessed();
+            if (processed) {
+                log.debug("Webhook {}/{} already processed — skipping", processor, eventId);
+            } else {
+                log.debug("Webhook {}/{} was received but not finished — re-processing", processor, eventId);
+            }
+            return !processed;
+        }
         try {
-            repository.saveAndFlush(new PayWebhookEventLog(processor, eventId, type, payload));
+            repository.save(new PayWebhookEventLog(processor, eventId, type, payload));
             return true;
         } catch (DataIntegrityViolationException e) {
-            log.debug("Webhook {}/{} already received", processor, eventId);
+            // Lost a race with a concurrent first delivery; let the winner process it.
+            log.debug("Webhook {}/{} received concurrently — skipping", processor, eventId);
             return false;
         }
     }

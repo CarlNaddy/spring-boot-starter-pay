@@ -60,16 +60,28 @@
 - [x] 9.1 `./gradlew :pay-autoconfigure:build :pay-starter:build` green
 - [x] 9.2 `openspec validate --strict` passes
 
-## Note — integration tests require Docker
+## Notes
 
-Sections 1–7 ship complete. `PayPropertiesTest`, `PayWebhookControllerTest`
-(status contract 400/404/409/500/200 + raw-body integrity),
-`PayStripeHealthIndicatorTest` (WireMock, no key leak) and `PayMetricsTest`
-(counter/timer/gauge) run everywhere.
+**All tests run everywhere — no Docker.** `PayPropertiesTest`,
+`PayWebhookControllerTest` (status contract 400/404/409/500/200 + raw-body
+integrity), `PayStripeHealthIndicatorTest` (WireMock, no key leak) and
+`PayMetricsTest` (counter/timer/gauge) are plain unit tests.
+`PaymentsIntegrationTest` (`@SpringBootTest`) — 8.1 context load, 8.3/8.4
+end-to-end webhook + broken-listener-still-200, 8.6 migration +
+`ddl-auto=validate`, 8.8 counter increment — runs against a real PostgreSQL
+started in-process by `io.zonky.test:embedded-postgres` (binary cached under
+`~/.embedded-pg`), so it executes on every machine, not just CI.
 
-`PaymentsIntegrationTest` (`@SpringBootTest` + Testcontainers PostgreSQL) carries
-the scenarios that need a real context and database — 8.1 context load, 8.3/8.4
-end-to-end webhook + broken-listener-still-200, 8.6 migration + `ddl-auto=validate`,
-8.8 counter increment after a delivery. It is annotated
-`@Testcontainers(disabledWithoutDocker = true)`, so it is **skipped, not failed**,
-where Docker is unavailable (as in this environment) and runs in full in CI.
+**Task 1.2 deviation:** `PayProperties` is **not** `@Validated`. Bean Validation
+without a provider on the classpath throws `NoProviderFoundException` at context
+refresh, and `pay-starter` does not pull `spring-boot-starter-validation`. The
+guarded fail-fast check is the `@PostConstruct validate()` (tasks 1.3), which
+needs no provider and covers both the blank-`api-key` and blank-`webhook-secret`
+cases.
+
+**Idempotency-guard fix (during test-hardening):** `JpaWebhookIdempotencyGuard.markReceived`
+now checks for an existing row first (already-processed → skip, received-but-
+unfinished → re-run) and only inserts when absent. The previous
+`@Transactional(REQUIRES_NEW)` + caught `DataIntegrityViolationException` left the
+new transaction rollback-only, so a replayed webhook produced an
+`UnexpectedRollbackException` → `500` instead of `409`.

@@ -49,5 +49,6 @@ create/update/delete, `charge.refunded` amount, out-of-order `SKIPPED_STALE`,
 unknown-customer `NOT_FOUND`, unmapped, payment-method detach, `customer.updated`,
 `customer.deleted` keeping history), and `PayWebhookControllerTest` covers the flow
 wiring (sync-before-dispatch ordering, sync-failure `500` with the event left
-unprocessed, `SKIPPED_*` still `200`, replay `409` skips sync). The Docker-gated
-`PaymentsIntegrationTest` exercises the real Spring context + PostgreSQL.
+unprocessed, `SKIPPED_*` still `200`, replay `409` skips sync). `PaymentsIntegrationTest`
+exercises the real Spring context + PostgreSQL (in-process via `embedded-postgres`,
+no Docker) end to end.

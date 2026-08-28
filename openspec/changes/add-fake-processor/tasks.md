@@ -44,8 +44,9 @@ registers `FakePaymentProcessor` when `pay.default-processor=fake` OR the Stripe
 SDK is absent (an OR that needs a custom `Condition`), `@ConditionalOnMissingBean`
 so a host bean wins, ordered after `PayStripeAutoConfiguration`; the webhook flow
 falls through to `NoOpStateSynchronizer` (3.4). Tests:
-`PayFakeProcessorAutoConfigurationTest` (property-selected, backs-off-when-Stripe-present,
-host-bean-wins). 4.4 (FakeWebhooks POST -> PaySubscriptionEvent + 409 replay) and
-the end-to-end registry-default check run in the Docker-gated `PaymentsIntegrationTest`.
-The literal "no pay-stripe on the classpath" branch (4.1) is exercised by the
-`Condition` but can only be asserted from a module that excludes pay-stripe.
+`PayFakeProcessorAutoConfigurationTest` (property-selected; backs off when Stripe is
+present and unrequested; host-bean-wins; and 4.1 proper — a `FilteredClassLoader`
+that hides `com.stripe.model.Event` proves the fake is the sole processor when the
+Stripe SDK is absent). 4.4 (FakeWebhooks POST -> PaySubscriptionEvent + 409 replay)
+and the registry-default check run in `PaymentsIntegrationTest` against a real
+in-process PostgreSQL (no Docker).

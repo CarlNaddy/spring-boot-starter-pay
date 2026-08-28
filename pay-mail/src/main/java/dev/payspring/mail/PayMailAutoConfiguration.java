@@ -25,48 +25,78 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClas
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
-import org.springframework.mail.javamail.JavaMailSender;
 
 /**
  * Wires {@code pay-mail}: a {@link PayMailTemplates} bean (HTML-capable when a
  * Thymeleaf engine is on the classpath) and a {@link PayEmailSender} —
  * {@link SmtpPayEmailSender} when {@code spring.mail.host} is set and a
- * {@link JavaMailSender} bean exists, otherwise {@link LoggingPayEmailSender}.
+ * {@code JavaMailSender} bean exists, otherwise {@link LoggingPayEmailSender}.
  * Both are {@code @ConditionalOnMissingBean}, so a host-declared
  * {@code PayEmailSender} replaces them.
  *
- * <p>This class is the only Spring-Boot-aware type in {@code pay-mail}; the module
- * depends on {@code spring-boot-autoconfigure}, Spring's mail support and
- * Thymeleaf as {@code compileOnly} so none of them land on a consumer's
- * ({@code pay-auth}'s) compile classpath. The Thymeleaf reference is confined to
- * {@link ThymeleafTemplateRendering}, guarded by a string-based
- * {@code @ConditionalOnClass}, so the module runs fine with no template engine.</p>
+ * <p>{@code pay-mail} depends on {@code spring-boot-autoconfigure}, Spring's mail
+ * support and Thymeleaf as {@code compileOnly}, so none of them land on a
+ * consumer's compile classpath. Every reference to an optional library is
+ * confined to a nested {@code @Configuration} guarded by a string-based
+ * {@code @ConditionalOnClass}/{@code @ConditionalOnMissingClass}, so this
+ * auto-configuration also loads and runs in an app that has neither a mail
+ * sender nor a template engine.</p>
  */
 @AutoConfiguration
 public class PayMailAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(PayMailAutoConfiguration.class);
+    private static final String JAVA_MAIL_SENDER = "org.springframework.mail.javamail.JavaMailSender";
+    private static final String THYMELEAF_ENGINE = "org.thymeleaf.ITemplateEngine";
 
-    @Bean
-    @ConditionalOnMissingBean(PayEmailSender.class)
-    public PayEmailSender payEmailSender(Environment environment,
-            ObjectProvider<JavaMailSender> mailSender) {
-        String host = environment.getProperty("spring.mail.host");
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (host != null && !host.isBlank() && sender != null) {
-            String from = environment.getProperty("pay.mail.from",
-                    environment.getProperty("spring.mail.username"));
-            log.debug("pay-mail: using SmtpPayEmailSender (spring.mail.host={})", host);
-            return new SmtpPayEmailSender(sender, from);
-        }
-        log.info("pay-mail: no spring.mail.host configured — using LoggingPayEmailSender (dev default). "
+    static String resolveFrom(Environment environment) {
+        return environment.getProperty("pay.mail.from", environment.getProperty("spring.mail.username"));
+    }
+
+    static PayEmailSender logging() {
+        log.info("pay-mail: no usable spring.mail.* configuration — using LoggingPayEmailSender (dev default). "
                 + "Configure spring.mail.* to send real email.");
         return new LoggingPayEmailSender();
     }
 
+    // --- email sender -------------------------------------------------------
+
+    /** SMTP when Spring's mail support is on the classpath; falls back to logging. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = JAVA_MAIL_SENDER)
+    static class MailSenderConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean(PayEmailSender.class)
+        PayEmailSender payEmailSender(Environment environment,
+                ObjectProvider<org.springframework.mail.javamail.JavaMailSender> mailSender) {
+            String host = environment.getProperty("spring.mail.host");
+            org.springframework.mail.javamail.JavaMailSender sender = mailSender.getIfAvailable();
+            if (host != null && !host.isBlank() && sender != null) {
+                log.debug("pay-mail: using SmtpPayEmailSender (spring.mail.host={})", host);
+                return new SmtpPayEmailSender(sender, resolveFrom(environment));
+            }
+            return logging();
+        }
+    }
+
+    /** No mail support on the classpath at all — logging only. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnMissingClass(JAVA_MAIL_SENDER)
+    static class NoMailSenderConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean(PayEmailSender.class)
+        PayEmailSender payEmailSender() {
+            return logging();
+        }
+    }
+
+    // --- template rendering ---------------------------------------------
+
     /** HTML rendering when Thymeleaf is present. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = "org.thymeleaf.ITemplateEngine")
+    @ConditionalOnClass(name = THYMELEAF_ENGINE)
     static class ThymeleafTemplateRendering {
 
         @Bean
@@ -81,7 +111,7 @@ public class PayMailAutoConfiguration {
 
     /** Text-only rendering when Thymeleaf is absent. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnMissingClass("org.thymeleaf.ITemplateEngine")
+    @ConditionalOnMissingClass(THYMELEAF_ENGINE)
     static class TextTemplateRendering {
 
         @Bean
