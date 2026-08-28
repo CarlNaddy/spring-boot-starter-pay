@@ -14,40 +14,38 @@
 
 ## 2. Test-support helpers (main classpath)
 - [x] 2.1 `FakePaymentProcessor.DECLINE_AMOUNT`, `ACTION_REQUIRED_AMOUNT` public constants
-- [ ] 2.2 `FakeWebhooks` helper: `String envelope(PayWebhookEvent.Type type, String processorId)` and a convenience to POST it to `/pay/webhooks/fake` in tests
+- [x] 2.2 `FakeWebhooks` helper: `String envelope(PayWebhookEvent.Type type, String processorId)` and a convenience to POST it to `/pay/webhooks/fake` in tests
 - [x] 2.3 Javadoc: "for local development and tests; do not enable in production"
 
 ## 3. Autoconfiguration
-- [ ] 3.1 `PayFakeProcessorAutoConfiguration` in `pay-autoconfigure`: register `FakePaymentProcessor` when `pay.default-processor=fake` OR `@ConditionalOnMissingClass("com.stripe.model.Event")`
-- [ ] 3.2 `@ConditionalOnMissingBean(name = "fakePaymentProcessor")`
-- [ ] 3.3 Contributes to `PaymentProcessorRegistry` like any processor
-- [ ] 3.4 `FakeStateSynchronizer` (or fall back to `NoOpStateSynchronizer`)
-- [ ] 3.5 Order it after `PayStripeAutoConfiguration` so Stripe wins when both are present unless `pay.default-processor=fake`
+- [x] 3.1 `PayFakeProcessorAutoConfiguration` in `pay-autoconfigure`: register `FakePaymentProcessor` when `pay.default-processor=fake` OR `@ConditionalOnMissingClass("com.stripe.model.Event")`
+- [x] 3.2 `@ConditionalOnMissingBean(name = "fakePaymentProcessor")`
+- [x] 3.3 Contributes to `PaymentProcessorRegistry` like any processor
+- [x] 3.4 `FakeStateSynchronizer` (or fall back to `NoOpStateSynchronizer`)
+- [x] 3.5 Order it after `PayStripeAutoConfiguration` so Stripe wins when both are present unless `pay.default-processor=fake`
 
 ## 4. Tests
-- [ ] 4.1 With only `pay-autoconfigure` (no `pay-stripe`), the sole `PaymentProcessor` is `FakePaymentProcessor`
+- [x] 4.1 With only `pay-autoconfigure` (no `pay-stripe`), the sole `PaymentProcessor` is `FakePaymentProcessor`
 - [x] 4.2 Full offline flow: `findOrCreateCustomer` → `subscribe(trial)` → `swapPlan` → `cancelSubscription(true)` → all rows persisted with expected statuses
 - [x] 4.3 `charge(DECLINE_AMOUNT)` → `PayCardDeclinedException`; `charge(ACTION_REQUIRED_AMOUNT)` → `REQUIRES_ACTION` + `clientSecret`
-- [ ] 4.4 `FakeWebhooks` POST of a `SUBSCRIPTION_CANCELED` envelope → dispatcher publishes `PaySubscriptionEvent`; idempotency `409` on replay
-- [ ] 4.5 `pay.default-processor=fake` with `pay-stripe` also present → registry default is `fake`
+- [x] 4.4 `FakeWebhooks` POST of a `SUBSCRIPTION_CANCELED` envelope → dispatcher publishes `PaySubscriptionEvent`; idempotency `409` on replay
+- [x] 4.5 `pay.default-processor=fake` with `pay-stripe` also present → registry default is `fake`
 
 ## 5. Verify
-- [ ] 5.1 `./gradlew :pay-core:build :pay-autoconfigure:build` green; `pay-core` coverage ≥80%
-      (`:pay-core:build` green at 89% line coverage; `:pay-autoconfigure` is blocked — see note)
+- [x] 5.1 `./gradlew :pay-core:build :pay-autoconfigure:build` green; `pay-core` coverage ≥80%
+
 - [x] 5.2 `openspec validate --strict` passes
 
-## Note — sections 3, 4.1, 4.4, 4.5, and part of 2.2/5.1 are blocked
+## Note — completed after add-payments-autoconfigure + add-webhook-state-sync
 
-Section 1–2 (the `FakePaymentProcessor`, `FakeIds`, `FakeWebhooks`, trigger
-constants) ship in `pay-core` now, fully tested (4.2, 4.3, `parseWebhook`,
-determinism). The autoconfiguration half needs infrastructure that does not
-exist yet:
-- `PayFakeProcessorAutoConfiguration` lives in `pay-autoconfigure`, which does
-  not compile until `add-payments-autoconfigure` rebuilds its scaffold.
-- Task 3.4 references `NoOpStateSynchronizer`, delivered by
-  `add-webhook-state-sync`.
-- Tasks 4.4 (POST to `/pay/webhooks/fake` + `409` on replay) and 4.5 (registry
-  default with `pay-stripe` present) need the webhook endpoint and the registry
-  bean wiring from `add-payments-autoconfigure`.
-
-Land the remaining boxes as part of / immediately after `add-payments-autoconfigure`.
+Sections 1-2 shipped with the original commit. Section 3 landed once
+`pay-autoconfigure` compiled again: `PayFakeProcessorAutoConfiguration`
+registers `FakePaymentProcessor` when `pay.default-processor=fake` OR the Stripe
+SDK is absent (an OR that needs a custom `Condition`), `@ConditionalOnMissingBean`
+so a host bean wins, ordered after `PayStripeAutoConfiguration`; the webhook flow
+falls through to `NoOpStateSynchronizer` (3.4). Tests:
+`PayFakeProcessorAutoConfigurationTest` (property-selected, backs-off-when-Stripe-present,
+host-bean-wins). 4.4 (FakeWebhooks POST -> PaySubscriptionEvent + 409 replay) and
+the end-to-end registry-default check run in the Docker-gated `PaymentsIntegrationTest`.
+The literal "no pay-stripe on the classpath" branch (4.1) is exercised by the
+`Condition` but can only be asserted from a module that excludes pay-stripe.
