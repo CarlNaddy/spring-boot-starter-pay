@@ -9,7 +9,10 @@ plugins {
 
 allprojects {
     group = "dev.payspring"
-    version = "0.1.0-SNAPSHOT"
+    // `-PreleaseVersion=0.1.0` (set by the publish workflow from the `v*` tag)
+    // overrides the default snapshot version for a release build.
+    version = (findProperty("releaseVersion") as String?)?.takeIf { it.isNotBlank() }
+        ?: "0.1.0-SNAPSHOT"
 
     repositories {
         mavenCentral()
@@ -105,6 +108,20 @@ configure(subprojects.filter { it.name in publishedModules }) {
     }
 
     extensions.configure<PublishingExtension> {
+        repositories {
+            // GitHub Packages for the 0.1.x line. Credentials come from the
+            // Actions runner (GITHUB_ACTOR / GITHUB_TOKEN) or, for a local
+            // `./gradlew publish`, from `gpr.user` / `gpr.key` in
+            // ~/.gradle/gradle.properties. See PUBLISHING.md.
+            maven {
+                name = "GitHubPackages"
+                url = uri("https://maven.pkg.github.com/CarlNaddy/spring-boot-starter-pay")
+                credentials {
+                    username = System.getenv("GITHUB_ACTOR") ?: (findProperty("gpr.user") as String?)
+                    password = System.getenv("GITHUB_TOKEN") ?: (findProperty("gpr.key") as String?)
+                }
+            }
+        }
         publications {
             create<MavenPublication>("maven") {
                 from(components["java"])

@@ -1,5 +1,9 @@
 # spring-boot-starter-pay
 
+[![build](https://github.com/CarlNaddy/spring-boot-starter-pay/actions/workflows/build.yml/badge.svg)](https://github.com/CarlNaddy/spring-boot-starter-pay/actions/workflows/build.yml)
+[![coverage](https://img.shields.io/badge/coverage-JaCoCo%20artifact-informational)](https://github.com/CarlNaddy/spring-boot-starter-pay/actions/workflows/build.yml)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 A Spring Boot equivalent of Ruby on Rails' [Pay](https://github.com/pay-rails/pay) gem:
 a processor-agnostic payments layer, plus an optional, separate auth starter with
 password login and OAuth2 social sign-in.
@@ -37,12 +41,39 @@ pay-auth                   <- PayUser entity, UserDetailsService, OAuth2UserServ
                                  on new-user registration if pay-core is present
 ```
 
+## Installation
+
+The `0.1.x` line is published to **GitHub Packages**, which requires an
+authenticated repository even for public artifacts. Put a token with the
+`read:packages` scope in `~/.gradle/gradle.properties`:
+
+```properties
+gpr.user=YOUR_GITHUB_USERNAME
+gpr.key=YOUR_GITHUB_TOKEN_WITH_read:packages
+```
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven {
+        url = uri("https://maven.pkg.github.com/CarlNaddy/spring-boot-starter-pay")
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+            password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
+}
+```
+
+Full consumer setup (including Maven) and the release process are in
+[`PUBLISHING.md`](PUBLISHING.md). Maven Central is the documented `1.0.0` target.
+
 ## Quick start
 
 ```kotlin
 dependencies {
-    implementation("dev.payspring:pay-starter:0.1.0-SNAPSHOT")
-    implementation("dev.payspring:pay-auth-autoconfigure:0.1.0-SNAPSHOT") // optional
+    implementation("dev.payspring:pay-starter:0.1.0")
+    implementation("dev.payspring:pay-auth-autoconfigure:0.1.0") // optional
 }
 ```
 
