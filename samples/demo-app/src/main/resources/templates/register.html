@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title>Register · pay demo</title>
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<h1>Register</h1>
+<form id="register-form" onsubmit="return submitJson(event, '/pay/auth/register', '/login')">
+  <label>Email <input type="email" name="email" required></label>
+  <label>Password <input type="password" name="password" minlength="12" required></label>
+  <button type="submit">Create account</button>
+</form>
+<p id="msg"></p>
+<p><a th:href="@{/login}">Already have an account? Log in</a></p>
+<script th:src="@{/js/auth.js}"></script>
+</body>
+</html>

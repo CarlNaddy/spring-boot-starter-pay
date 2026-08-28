@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title>Billing · pay demo</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<h1>Billing</h1>
+<p><a th:href="@{/}">&larr; Home</a></p>
+
+<h2>Current subscription</h2>
+<p th:if="${subscription == null}">No subscription yet.</p>
+<dl th:if="${subscription != null}">
+  <dt>Plan (price id)</dt><dd th:text="${subscription.priceId}">price_x</dd>
+  <dt>Status</dt><dd th:text="${subscription.status}">ACTIVE</dd>
+  <dt>Cancels at period end</dt><dd th:text="${subscription.cancelAtPeriodEnd}">false</dd>
+</dl>
+
+<h2>Subscribe (direct SPI)</h2>
+<form th:action="@{/billing/subscribe}" method="post">
+  <input type="hidden" name="priceId" th:value="${priceStandard}">
+  <button type="submit">Subscribe to Standard</button>
+</form>
+<form th:action="@{/billing/subscribe}" method="post">
+  <input type="hidden" name="priceId" th:value="${pricePro}">
+  <button type="submit">Subscribe to Pro</button>
+</form>
+
+<h2 th:if="${subscription != null}">Manage</h2>
+<div th:if="${subscription != null}">
+  <form th:action="@{/billing/swap}" method="post">
+    <input type="hidden" name="priceId" th:value="${pricePro}">
+    <button type="submit">Swap to Pro</button>
+  </form>
+  <form th:action="@{/billing/cancel-subscription}" method="post">
+    <input type="hidden" name="atPeriodEnd" value="true">
+    <button type="submit">Cancel at period end</button>
+  </form>
+</div>
+
+<h2>Hosted flows</h2>
+<form th:action="@{/billing/checkout}" method="post">
+  <button type="submit">Subscribe with Checkout</button>
+</form>
+<form th:action="@{/billing/portal}" method="post">
+  <button type="submit">Manage billing (Portal)</button>
+</form>
+</body>
+</html>

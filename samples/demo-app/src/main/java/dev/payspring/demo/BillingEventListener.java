@@ -16,6 +16,9 @@
 package dev.payspring.demo;
 
 import dev.payspring.core.event.PayChargeEvent;
+import dev.payspring.core.event.PayInvoiceEvent;
+import dev.payspring.core.event.PayPaymentMethodEvent;
+import dev.payspring.core.event.PayRawWebhookEvent;
 import dev.payspring.core.event.PaySubscriptionEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +27,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * This is the entire integration surface a consuming app needs to react to
- * billing state changes -- no Stripe SDK types leak in here at all.
+ * billing state changes -- no Stripe SDK types leak in here at all. Every
+ * normalized domain event type is handled here so the sample demonstrates the
+ * full catalogue.
  */
 @Component
 public class BillingEventListener {
@@ -41,5 +46,24 @@ public class BillingEventListener {
     public void onSubscription(PaySubscriptionEvent event) {
         log.info("Subscription {} -> {}", event.subscription().getProcessorId(), event.type());
         // e.g. flip a feature flag, downgrade access on cancellation, etc.
+    }
+
+    @EventListener
+    public void onInvoice(PayInvoiceEvent event) {
+        log.info("Invoice {} -> {}", event.invoice().getProcessorId(), event.type());
+        // e.g. dunning on INVOICE_PAYMENT_FAILED, archive a copy on INVOICE_PAID.
+    }
+
+    @EventListener
+    public void onPaymentMethod(PayPaymentMethodEvent event) {
+        log.info("Payment method {} -> {}", event.paymentMethod().getProcessorId(), event.type());
+        // e.g. prompt for a new card when the default one is detached.
+    }
+
+    @EventListener
+    public void onRawWebhook(PayRawWebhookEvent event) {
+        log.info("Raw webhook {} from {} — normalized type {}",
+                event.processorEventId(), event.processor(), event.rawType());
+        // Fires for every delivery, including provider events with no typed mapping.
     }
 }

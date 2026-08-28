@@ -2,31 +2,48 @@ spring:
   application:
     name: demo-app
   datasource:
-    url: jdbc:postgresql://localhost:5432/demo
-    username: demo
-    password: demo
+    url: ${DEMO_DB_URL:jdbc:postgresql://localhost:5432/demo}
+    username: ${DEMO_DB_USER:demo}
+    password: ${DEMO_DB_PASSWORD:demo}
   flyway:
-    locations: classpath:db/migration/pay,classpath:db/migration/pay_auth
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
-            scope: openid, email, profile
+    locations: classpath:db/migration/pay,classpath:db/migration/pay_auth,classpath:db/migration/pay_admin
+# Google social login is opt-in: run with `--spring.profiles.active=oauth` after
+# exporting GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (see application-oauth.yml).
+# No spring.mail.host — pay-mail falls back to LoggingPayEmailSender and writes
+# verification / reset links to the application log.
 
-# Everything below is optional -- these are the defaults.
+# Everything below is optional — these are the defaults.
 pay:
   auto-webhook-endpoint: true
   webhook-path: /pay/webhooks
   stripe:
     enabled: true
-    api-key: ${STRIPE_API_KEY}
-    webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+    api-key: ${STRIPE_API_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  checkout:
+    default-success-url: http://localhost:8080/billing/success
+    default-cancel-url: http://localhost:8080/billing/cancel
+    default-portal-return-url: http://localhost:8080/billing
   auth:
     auto-security-config: true
     require-email-verification: true
+    public-paths:
+      - /
+      - /register
+      - /login
+      - /login/**
+      - /oauth2/**
+      - /verify-result
+      - /password-reset
+      - /password-reset/confirm
+      - /css/**
+      - /js/**
+      - /pay/fake/**
+      - /billing/success
+      - /billing/cancel
+      - /error
+  admin:
+    enabled: true
 
 server:
   port: 8080

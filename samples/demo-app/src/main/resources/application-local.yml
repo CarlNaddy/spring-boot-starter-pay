@@ -1,0 +1,25 @@
+# Local development against a real PostgreSQL.
+#
+# Option A — Docker:
+#   docker run --rm -e POSTGRES_DB=demo -e POSTGRES_USER=demo \
+#     -e POSTGRES_PASSWORD=demo -p 5432:5432 postgres:16
+#
+# Option B — an existing PostgreSQL: set DEMO_DB_URL / DEMO_DB_USER /
+#   DEMO_DB_PASSWORD (see application.yml) and skip this profile.
+#
+# Then, for a credential-free run:
+#   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local,demo-fake'
+#
+# or with Stripe test keys exported (STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET):
+#   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/demo
+    username: demo
+    password: demo
+  jpa:
+    open-in-view: false
+
+logging:
+  level:
+    dev.payspring: DEBUG

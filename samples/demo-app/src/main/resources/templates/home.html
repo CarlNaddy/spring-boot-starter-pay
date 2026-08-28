@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="utf-8">
+  <title>pay demo</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<h1>spring-boot-starter-pay — demo</h1>
+
+<div sec:authorize="isAuthenticated()">
+  <p>Signed in as <strong sec:authentication="name">user</strong>.</p>
+  <ul>
+    <li><a th:href="@{/billing}">Billing</a></li>
+    <li><a th:href="@{/pay/admin}">Admin UI</a> (needs <code>ROLE_PAY_ADMIN</code>)</li>
+  </ul>
+  <form th:action="@{/pay/auth/logout}" method="post"><button type="submit">Log out</button></form>
+</div>
+
+<div sec:authorize="!isAuthenticated()">
+  <p>
+    <a th:href="@{/register}">Register</a> ·
+    <a th:href="@{/login}">Log in</a> ·
+    <a th:href="@{/password-reset}">Reset password</a>
+  </p>
+  <p><a th:href="@{/oauth2/authorization/google}">Sign in with Google</a></p>
+</div>
+</body>
+</html>

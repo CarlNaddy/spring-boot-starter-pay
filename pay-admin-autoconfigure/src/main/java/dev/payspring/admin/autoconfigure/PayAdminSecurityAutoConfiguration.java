@@ -47,8 +47,14 @@ import org.springframework.security.web.util.matcher.RequestHeaderRequestMatcher
  *
  * <p>CSRF stays on (cookie repository) with no exemptions — every admin action is
  * a POST form that carries the token.</p>
+ *
+ * <p>Ordered after {@code pay-auth}'s security auto-configuration (by name, so
+ * there is no module dependency) so that {@code pay-auth}'s application-wide
+ * default chain — which backs off on any {@code SecurityFilterChain} bean — is
+ * registered first and is not suppressed by this path-scoped chain.</p>
  */
-@AutoConfiguration(after = PayAdminAutoConfiguration.class)
+@AutoConfiguration(after = PayAdminAutoConfiguration.class,
+        afterName = "dev.payspring.auth.autoconfigure.PayAuthSecurityAutoConfiguration")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "pay.admin", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(PayAdminProperties.class)

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title>Log in · pay demo</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<h1>Log in</h1>
+<p th:if="${error}" class="error">Invalid email or password.</p>
+<form th:action="@{/pay/auth/login}" method="post">
+  <label>Email <input type="email" name="username" required></label>
+  <label>Password <input type="password" name="password" required></label>
+  <button type="submit">Log in</button>
+</form>
+<p>
+  <a th:href="@{/register}">Register</a> ·
+  <a th:href="@{/password-reset}">Forgot password?</a>
+</p>
+<p><a th:href="@{/oauth2/authorization/google}">Sign in with Google</a></p>
+</body>
+</html>

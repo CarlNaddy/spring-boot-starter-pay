@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title>Email verification · pay demo</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<h1>Email verification</h1>
+<p th:if="${ok}">Your email address is verified. You can <a th:href="@{/login}">log in</a> now.</p>
+<p th:unless="${ok}" class="error">That verification link is invalid or has expired.</p>
+</body>
+</html>

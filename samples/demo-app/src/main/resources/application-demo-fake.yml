@@ -1,0 +1,10 @@
+# Credential-free run:  ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=demo-fake'
+# (or java -jar demo-app.jar --spring.profiles.active=demo-fake)
+#
+# The whole register -> verify -> login -> subscribe -> webhook journey works
+# with no Stripe keys: the FakePaymentProcessor drives the lifecycle locally and
+# FakeCheckoutController serves the stub Checkout / Portal pages.
+pay:
+  default-processor: fake
+  stripe:
+    enabled: false

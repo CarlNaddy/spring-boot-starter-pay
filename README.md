@@ -113,7 +113,7 @@ class BillingService {
                 new CustomerParams("User", user.getId().toString(), user.getEmail(), null)));
 
         return processor.subscribe(customer,
-            new SubscriptionParams("price_pro_monthly"));
+            new SubscriptionParams("default", "price_pro_monthly"));
     }
 }
 ```
