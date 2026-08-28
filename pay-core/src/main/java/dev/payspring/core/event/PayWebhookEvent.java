@@ -46,6 +46,7 @@ public record PayWebhookEvent(
     public static final String INVOICE_ID = "invoiceId";
     public static final String PAYMENT_METHOD_ID = "paymentMethodId";
     public static final String CUSTOMER_ID = "customerId";
+    public static final String CHECKOUT_SESSION_ID = "checkoutSessionId";
 
     /** The normalized event vocabulary. */
     public enum Type {
@@ -63,6 +64,7 @@ public record PayWebhookEvent(
         INVOICE_PAID,
         INVOICE_PAYMENT_FAILED,
         INVOICE_FINALIZED,
+        CHECKOUT_COMPLETED,
         CUSTOMER_UPDATED,
         CUSTOMER_DELETED,
         /** Any provider event we do not normalize; still delivered as {@link PayRawWebhookEvent}. */

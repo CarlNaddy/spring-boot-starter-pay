@@ -1,0 +1,9 @@
+{
+  "id": "cs_test_setup",
+  "object": "checkout.session",
+  "url": "https://checkout.stripe.com/c/pay/cs_test_setup",
+  "mode": "setup",
+  "payment_status": "no_payment_required",
+  "customer": "cus_test123",
+  "setup_intent": "seti_test_1"
+}

@@ -18,7 +18,10 @@ package dev.payspring.core.processor.fake;
 import dev.payspring.core.event.PayWebhookEvent;
 import dev.payspring.core.exception.PayCardDeclinedException;
 import dev.payspring.core.exception.PayProcessorException;
+import dev.payspring.core.model.BillingPortalSession;
 import dev.payspring.core.model.ChargeParams;
+import dev.payspring.core.model.CheckoutParams;
+import dev.payspring.core.model.CheckoutSession;
 import dev.payspring.core.model.CustomerParams;
 import dev.payspring.core.model.Money;
 import dev.payspring.core.model.PayCharge;
@@ -259,6 +262,18 @@ public class FakePaymentProcessor implements PaymentProcessor {
     public SetupIntentResult createSetupIntent(PayCustomer customer) {
         long n = ids.nextNumber();
         return new SetupIntentResult("fake_seti_secret_" + n, "fake_seti_" + n);
+    }
+
+    @Override
+    public CheckoutSession createCheckoutSession(PayCustomer customer, CheckoutParams params) {
+        String id = ids.next("fake_cs");
+        return new CheckoutSession(id, "/pay/fake/checkout/" + id, params.mode(), "unpaid");
+    }
+
+    @Override
+    public BillingPortalSession createBillingPortalSession(PayCustomer customer, String returnUrl) {
+        String id = ids.next("fake_bps");
+        return new BillingPortalSession(id, "/pay/fake/portal/" + id);
     }
 
     @Override

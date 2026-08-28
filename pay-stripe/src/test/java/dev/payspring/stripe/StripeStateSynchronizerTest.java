@@ -173,6 +173,37 @@ class StripeStateSynchronizerTest extends AbstractStripeWireMockTest {
     }
 
     @Test
+    void checkoutCompletedLinksTheNewSubscriptionToTheCustomer() {
+        wireMock.stubFor(get(urlPathEqualTo("/v1/checkout/sessions/cs_done"))
+                .willReturn(okJson(fixture("checkout_session_subscription.json"))));
+        wireMock.stubFor(get(urlPathEqualTo("/v1/subscriptions/sub_test_1"))
+                .willReturn(okJson(fixture("subscription_active_pro.json"))));
+
+        SyncOutcome outcome = sync.sync(event(Type.CHECKOUT_COMPLETED,
+                PayWebhookEvent.CHECKOUT_SESSION_ID, "cs_done", Instant.now()));
+
+        assertThat(outcome).isEqualTo(SyncOutcome.CREATED);
+        PaySubscription row = repos.subscriptionStore.get("sub_test_1");
+        assertThat(row).isNotNull();
+        assertThat(row.getCustomer().getProcessorId()).isEqualTo("cus_test123");
+    }
+
+    @Test
+    void checkoutSetupCompletedStoresAndDefaultsThePaymentMethod() {
+        wireMock.stubFor(get(urlPathEqualTo("/v1/checkout/sessions/cs_setup"))
+                .willReturn(okJson(fixture("checkout_session_setup.json"))));
+        wireMock.stubFor(get(urlPathEqualTo("/v1/setup_intents/seti_test_1"))
+                .willReturn(okJson(fixture("setup_intent_with_pm.json"))));
+        wireMock.stubFor(get(urlPathEqualTo("/v1/payment_methods/pm_test_1"))
+                .willReturn(okJson(fixture("payment_method.json"))));
+
+        sync.sync(event(Type.CHECKOUT_COMPLETED, PayWebhookEvent.CHECKOUT_SESSION_ID, "cs_setup", Instant.now()));
+
+        assertThat(repos.paymentMethodStore.get("pm_test_1").isDefault()).isTrue();
+        assertThat(repos.customerStore.get("cus_test123").getDefaultPaymentMethodId()).isEqualTo("pm_test_1");
+    }
+
+    @Test
     void customerDeletedFlagsButKeepsBillingHistory() {
         repos.charges.save(new PayCharge(customer, "pi_keep", Money.of(100, "USD"),
                 PayCharge.ChargeStatus.SUCCEEDED));

@@ -22,6 +22,7 @@ import dev.payspring.core.repository.PayCustomerRepository;
 import dev.payspring.core.repository.PayInvoiceRepository;
 import dev.payspring.core.repository.PayPaymentMethodRepository;
 import dev.payspring.core.repository.PayPriceRepository;
+import dev.payspring.core.model.CheckoutUrls;
 import dev.payspring.core.repository.PaySubscriptionRepository;
 import dev.payspring.core.sync.PayStateSynchronizer;
 import dev.payspring.stripe.StripeClientFactory;
@@ -97,13 +98,21 @@ public class PayStripeAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    public CheckoutUrls payCheckoutUrls(PayProperties properties) {
+        PayProperties.Checkout checkout = properties.getCheckout();
+        return new CheckoutUrls(checkout.getDefaultSuccessUrl(), checkout.getDefaultCancelUrl(),
+                checkout.getDefaultPortalReturnUrl());
+    }
+
+    @Bean
     @ConditionalOnMissingBean(name = "stripePaymentProcessor")
     public PaymentProcessor stripePaymentProcessor(StripeClient client, StripeWebhookVerifier verifier,
             StripeEventMapper eventMapper, StripeErrorTranslator errorTranslator, StripeIdMapper idMapper,
-            StripeSyncMapper syncMapper, PayCustomerRepository customers,
+            StripeSyncMapper syncMapper, CheckoutUrls checkoutUrls, PayCustomerRepository customers,
             PaySubscriptionRepository subscriptions, PayChargeRepository charges) {
         return new StripeProcessor(client, verifier, eventMapper, errorTranslator, idMapper, syncMapper,
-                customers, subscriptions, charges);
+                checkoutUrls, customers, subscriptions, charges);
     }
 
     @Bean

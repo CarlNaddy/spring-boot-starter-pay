@@ -35,10 +35,17 @@ import com.stripe.param.RefundCreateParams;
 import com.stripe.param.SetupIntentCreateParams;
 import com.stripe.param.SubscriptionCreateParams;
 import com.stripe.param.SubscriptionUpdateParams;
+import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.common.EmptyParam;
 import dev.payspring.core.event.PayWebhookEvent;
 import dev.payspring.core.exception.PayProcessorException;
+import dev.payspring.core.model.BillingPortalSession;
 import dev.payspring.core.model.ChargeParams;
+import dev.payspring.core.model.CheckoutLineItem;
+import dev.payspring.core.model.CheckoutMode;
+import dev.payspring.core.model.CheckoutParams;
+import dev.payspring.core.model.CheckoutSession;
+import dev.payspring.core.model.CheckoutUrls;
 import dev.payspring.core.model.CustomerParams;
 import dev.payspring.core.model.PayCharge;
 import dev.payspring.core.model.PayCustomer;
@@ -95,6 +102,7 @@ public class StripeProcessor implements PaymentProcessor {
     private final StripeErrorTranslator errorTranslator;
     private final StripeIdMapper idMapper;
     private final StripeSyncMapper syncMapper;
+    private final CheckoutUrls checkoutUrls;
     private final PayCustomerRepository customers;
     private final PaySubscriptionRepository subscriptions;
     private final PayChargeRepository charges;
@@ -107,7 +115,7 @@ public class StripeProcessor implements PaymentProcessor {
      */
     public StripeProcessor(StripeClient client, StripeWebhookVerifier webhookVerifier,
             StripeEventMapper eventMapper, StripeErrorTranslator errorTranslator, StripeIdMapper idMapper,
-            StripeSyncMapper syncMapper, PayCustomerRepository customers,
+            StripeSyncMapper syncMapper, CheckoutUrls checkoutUrls, PayCustomerRepository customers,
             PaySubscriptionRepository subscriptions, PayChargeRepository charges) {
         this.client = client;
         this.webhookVerifier = webhookVerifier;
@@ -115,6 +123,7 @@ public class StripeProcessor implements PaymentProcessor {
         this.errorTranslator = errorTranslator;
         this.idMapper = idMapper;
         this.syncMapper = syncMapper;
+        this.checkoutUrls = checkoutUrls != null ? checkoutUrls : CheckoutUrls.EMPTY;
         this.customers = customers;
         this.subscriptions = subscriptions;
         this.charges = charges;
@@ -131,6 +140,7 @@ public class StripeProcessor implements PaymentProcessor {
                 new StripeErrorTranslator(),
                 new StripeIdMapper(),
                 new StripeSyncMapper(customers, charges, subscriptions, paymentMethods, invoices, prices),
+                CheckoutUrls.EMPTY,
                 customers, subscriptions, charges);
     }
 
@@ -414,6 +424,58 @@ public class StripeProcessor implements PaymentProcessor {
     }
 
     @Override
+    public CheckoutSession createCheckoutSession(PayCustomer customer, CheckoutParams params) {
+        String successUrl = checkoutUrls.requireSuccessUrl(params.successUrl());
+        String cancelUrl = checkoutUrls.requireCancelUrl(params.cancelUrl());
+        try {
+            SessionCreateParams.Builder builder = SessionCreateParams.builder()
+                    .setCustomer(customer.getProcessorId())
+                    .setMode(mapCheckoutMode(params.mode()))
+                    .setSuccessUrl(successUrl)
+                    .setCancelUrl(cancelUrl)
+                    .setAllowPromotionCodes(params.allowPromotionCodes());
+            for (CheckoutLineItem item : params.lineItems()) {
+                builder.addLineItem(SessionCreateParams.LineItem.builder()
+                        .setPrice(item.priceId())
+                        .setQuantity(item.quantity())
+                        .build());
+            }
+            if (params.clientReferenceId() != null) {
+                builder.setClientReferenceId(params.clientReferenceId());
+            }
+            if (params.trialPeriodDays() != null && params.mode() == CheckoutMode.SUBSCRIPTION) {
+                builder.setSubscriptionData(SessionCreateParams.SubscriptionData.builder()
+                        .setTrialPeriodDays(params.trialPeriodDays().longValue())
+                        .build());
+            }
+            idMapper.encode(customer.getOwnerType(), customer.getOwnerId()).forEach(builder::putMetadata);
+            params.metadata().forEach(builder::putMetadata);
+
+            com.stripe.model.checkout.Session session = client.v1().checkout().sessions()
+                    .create(builder.build(), options(idempotencyKeyFor(customer, params)));
+            return new CheckoutSession(session.getId(), session.getUrl(),
+                    params.mode(), session.getPaymentStatus());
+        } catch (StripeException e) {
+            throw errorTranslator.translate(e);
+        }
+    }
+
+    @Override
+    public BillingPortalSession createBillingPortalSession(PayCustomer customer, String returnUrl) {
+        String resolvedReturnUrl = checkoutUrls.requirePortalReturnUrl(returnUrl);
+        try {
+            com.stripe.model.billingportal.Session session = client.v1().billingPortal().sessions()
+                    .create(com.stripe.param.billingportal.SessionCreateParams.builder()
+                            .setCustomer(customer.getProcessorId())
+                            .setReturnUrl(resolvedReturnUrl)
+                            .build());
+            return new BillingPortalSession(session.getId(), session.getUrl());
+        } catch (StripeException e) {
+            throw errorTranslator.translate(e);
+        }
+    }
+
+    @Override
     public PayPaymentMethod retrievePaymentMethod(String processorId) {
         try {
             PaymentMethod paymentMethod = client.v1().paymentMethods().retrieve(processorId);
@@ -484,6 +546,19 @@ public class StripeProcessor implements PaymentProcessor {
         }
         SubscriptionItem item = subscription.getItems().getData().get(0);
         return item == null ? null : item.getId();
+    }
+
+    private static SessionCreateParams.Mode mapCheckoutMode(CheckoutMode mode) {
+        return switch (mode) {
+            case PAYMENT -> SessionCreateParams.Mode.PAYMENT;
+            case SUBSCRIPTION -> SessionCreateParams.Mode.SUBSCRIPTION;
+            case SETUP -> SessionCreateParams.Mode.SETUP;
+        };
+    }
+
+    private static IdempotencyKey idempotencyKeyFor(PayCustomer customer, CheckoutParams params) {
+        String reference = params.clientReferenceId() != null ? params.clientReferenceId() : "none";
+        return IdempotencyKey.of("checkout", customer.getProcessorId(), reference);
     }
 
     private static RefundCreateParams.Reason mapRefundReason(String reason) {

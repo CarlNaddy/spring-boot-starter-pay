@@ -89,6 +89,28 @@ class StripeEventMapperTest {
     }
 
     @Test
+    void checkoutSessionCompletedCarriesDownstreamIds() {
+        PayWebhookEvent mapped = mapper.toPayWebhookEvent(event("checkout.session.completed",
+                "{\"id\":\"cs_1\",\"object\":\"checkout.session\",\"mode\":\"subscription\","
+                        + "\"subscription\":\"sub_9\",\"customer\":\"cus_9\"}"));
+
+        assertThat(mapped.type()).isEqualTo(PayWebhookEvent.Type.CHECKOUT_COMPLETED);
+        assertThat(mapped.id(PayWebhookEvent.CHECKOUT_SESSION_ID)).isEqualTo("cs_1");
+        assertThat(mapped.id(PayWebhookEvent.SUBSCRIPTION_ID)).isEqualTo("sub_9");
+        assertThat(mapped.id(PayWebhookEvent.CUSTOMER_ID)).isEqualTo("cus_9");
+    }
+
+    @Test
+    void checkoutAsyncPaymentEventsMapToChargeTypes() {
+        assertThat(mapper.toPayWebhookEvent(event("checkout.session.async_payment_succeeded",
+                "{\"id\":\"cs_2\",\"object\":\"checkout.session\",\"payment_intent\":\"pi_2\"}")).type())
+                .isEqualTo(PayWebhookEvent.Type.CHARGE_SUCCEEDED);
+        assertThat(mapper.toPayWebhookEvent(event("checkout.session.async_payment_failed",
+                "{\"id\":\"cs_3\",\"object\":\"checkout.session\",\"payment_intent\":\"pi_3\"}"))
+                .id(PayWebhookEvent.CHARGE_ID)).isEqualTo("pi_3");
+    }
+
+    @Test
     void chargeRefundedCarriesThePaymentIntentReference() {
         PayWebhookEvent mapped = mapper.toPayWebhookEvent(event("charge.refunded",
                 "{\"id\":\"ch_1\",\"object\":\"charge\",\"payment_intent\":\"pi_777\"}"));

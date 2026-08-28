@@ -118,6 +118,21 @@ public class StripeEventMapper {
                 put(data, PayWebhookEvent.INVOICE_ID, objectId(event));
                 put(data, PayWebhookEvent.SUBSCRIPTION_ID, rawField(event, "subscription"));
                 return PayWebhookEvent.Type.INVOICE_FINALIZED;
+            case "checkout.session.completed":
+                put(data, PayWebhookEvent.CHECKOUT_SESSION_ID, objectId(event));
+                put(data, PayWebhookEvent.SUBSCRIPTION_ID, rawField(event, "subscription"));
+                put(data, PayWebhookEvent.CHARGE_ID, rawField(event, "payment_intent"));
+                put(data, PayWebhookEvent.PAYMENT_METHOD_ID, rawField(event, "setup_intent"));
+                put(data, PayWebhookEvent.CUSTOMER_ID, rawField(event, "customer"));
+                return PayWebhookEvent.Type.CHECKOUT_COMPLETED;
+            case "checkout.session.async_payment_succeeded":
+                put(data, PayWebhookEvent.CHECKOUT_SESSION_ID, objectId(event));
+                put(data, PayWebhookEvent.CHARGE_ID, rawField(event, "payment_intent"));
+                return PayWebhookEvent.Type.CHARGE_SUCCEEDED;
+            case "checkout.session.async_payment_failed":
+                put(data, PayWebhookEvent.CHECKOUT_SESSION_ID, objectId(event));
+                put(data, PayWebhookEvent.CHARGE_ID, rawField(event, "payment_intent"));
+                return PayWebhookEvent.Type.CHARGE_FAILED;
             default:
                 log.debug("Unmapped Stripe event type: {}", stripeType);
                 return PayWebhookEvent.Type.UNKNOWN;

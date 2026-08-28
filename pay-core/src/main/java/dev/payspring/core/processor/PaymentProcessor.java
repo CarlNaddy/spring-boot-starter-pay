@@ -16,7 +16,10 @@
 package dev.payspring.core.processor;
 
 import dev.payspring.core.event.PayWebhookEvent;
+import dev.payspring.core.model.BillingPortalSession;
 import dev.payspring.core.model.ChargeParams;
+import dev.payspring.core.model.CheckoutParams;
+import dev.payspring.core.model.CheckoutSession;
 import dev.payspring.core.model.CustomerParams;
 import dev.payspring.core.model.PayCharge;
 import dev.payspring.core.model.PayCustomer;
@@ -124,6 +127,24 @@ public interface PaymentProcessor {
 
     /** Start a flow for saving a card without charging it. */
     SetupIntentResult createSetupIntent(PayCustomer customer);
+
+    // --- hosted flows ---
+
+    /**
+     * Create a provider-hosted Checkout session. The returned
+     * {@link CheckoutSession#url()} is the page to redirect the customer to; no
+     * card data passes through the application. Success/cancel URLs come from
+     * {@code params} when set, else from {@code pay.checkout.default-*-url}, else
+     * the call fails fast.
+     */
+    CheckoutSession createCheckoutSession(PayCustomer customer, CheckoutParams params);
+
+    /**
+     * Create a provider-hosted Billing Portal session where the customer manages
+     * plans, payment methods, and invoices. {@code returnUrl} may be {@code null}
+     * to fall back to {@code pay.checkout.default-portal-return-url}.
+     */
+    BillingPortalSession createBillingPortalSession(PayCustomer customer, String returnUrl);
 
     /** Fetch a payment method from the provider and persist a {@link PayPaymentMethod}. */
     PayPaymentMethod retrievePaymentMethod(String processorId);

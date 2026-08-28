@@ -46,6 +46,9 @@ public class PayProperties {
     private final Metrics metrics = new Metrics();
 
     @NestedConfigurationProperty
+    private final Checkout checkout = new Checkout();
+
+    @NestedConfigurationProperty
     private final Stripe stripe = new Stripe();
 
     /**
@@ -98,8 +101,49 @@ public class PayProperties {
         return metrics;
     }
 
+    public Checkout getCheckout() {
+        return checkout;
+    }
+
     public Stripe getStripe() {
         return stripe;
+    }
+
+    /** Fallback redirect URLs for the hosted Checkout and Billing Portal flows. */
+    public static class Checkout {
+
+        /** Default success URL when a Checkout call passes none. */
+        private String defaultSuccessUrl;
+
+        /** Default cancel URL when a Checkout call passes none. */
+        private String defaultCancelUrl;
+
+        /** Default return URL when a Billing Portal call passes none. */
+        private String defaultPortalReturnUrl;
+
+        public String getDefaultSuccessUrl() {
+            return defaultSuccessUrl;
+        }
+
+        public void setDefaultSuccessUrl(String defaultSuccessUrl) {
+            this.defaultSuccessUrl = defaultSuccessUrl;
+        }
+
+        public String getDefaultCancelUrl() {
+            return defaultCancelUrl;
+        }
+
+        public void setDefaultCancelUrl(String defaultCancelUrl) {
+            this.defaultCancelUrl = defaultCancelUrl;
+        }
+
+        public String getDefaultPortalReturnUrl() {
+            return defaultPortalReturnUrl;
+        }
+
+        public void setDefaultPortalReturnUrl(String defaultPortalReturnUrl) {
+            this.defaultPortalReturnUrl = defaultPortalReturnUrl;
+        }
     }
 
     /** Billing-metrics settings. */

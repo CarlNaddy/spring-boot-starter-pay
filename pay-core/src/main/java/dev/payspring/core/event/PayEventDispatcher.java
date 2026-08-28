@@ -78,7 +78,7 @@ public class PayEventDispatcher {
                 dispatchInvoice(event);
             case PAYMENT_METHOD_ATTACHED, PAYMENT_METHOD_DETACHED, PAYMENT_METHOD_UPDATED ->
                 dispatchPaymentMethod(event);
-            case CUSTOMER_UPDATED, CUSTOMER_DELETED, UNKNOWN ->
+            case CHECKOUT_COMPLETED, CUSTOMER_UPDATED, CUSTOMER_DELETED, UNKNOWN ->
                 log.debug("No typed event for {} from {}", event.type(), event.processor());
         }
     }

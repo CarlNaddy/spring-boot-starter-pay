@@ -125,6 +125,13 @@ final class FakeRepositories {
                 paymentMethods, invoices, prices);
     }
 
+    StripeProcessor processor(com.stripe.StripeClient client, String webhookSecret,
+            dev.payspring.core.model.CheckoutUrls checkoutUrls) {
+        return new StripeProcessor(client, new StripeWebhookVerifier(webhookSecret), new StripeEventMapper(),
+                new StripeErrorTranslator(), new StripeIdMapper(), syncMapper(), checkoutUrls,
+                customers, subscriptions, charges);
+    }
+
     StripeSyncMapper syncMapper() {
         return new StripeSyncMapper(customers, charges, subscriptions, paymentMethods, invoices, prices);
     }

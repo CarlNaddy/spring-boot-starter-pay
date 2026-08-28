@@ -1,0 +1,9 @@
+{
+  "id": "cs_test_pay",
+  "object": "checkout.session",
+  "url": "https://checkout.stripe.com/c/pay/cs_test_pay",
+  "mode": "payment",
+  "payment_status": "unpaid",
+  "customer": "cus_test123",
+  "payment_intent": "pi_test_succeeded"
+}

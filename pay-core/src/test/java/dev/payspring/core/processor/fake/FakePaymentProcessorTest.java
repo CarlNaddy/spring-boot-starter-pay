@@ -216,6 +216,20 @@ class FakePaymentProcessorTest {
     }
 
     @Test
+    void checkoutAndPortalSessionsReturnDeterministicStubUrls() {
+        PayCustomer customer = customer();
+
+        var checkout = processor.createCheckoutSession(customer,
+                dev.payspring.core.model.CheckoutParams.subscription("price_x", "s", "c"));
+        assertThat(checkout.mode()).isEqualTo(dev.payspring.core.model.CheckoutMode.SUBSCRIPTION);
+        assertThat(checkout.paymentStatus()).isEqualTo("unpaid");
+        assertThat(checkout.url()).isEqualTo("/pay/fake/checkout/" + checkout.id());
+
+        var portal = processor.createBillingPortalSession(customer, null);
+        assertThat(portal.url()).isEqualTo("/pay/fake/portal/" + portal.id());
+    }
+
+    @Test
     void parseWebhookReadsAFakeWebhooksEnvelope() {
         String eventId = FakeWebhooks.newEventId();
         String body = FakeWebhooks.envelope(PayWebhookEvent.Type.SUBSCRIPTION_CANCELED, "fake_sub_9", eventId);

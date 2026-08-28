@@ -1,0 +1,7 @@
+{
+  "id": "seti_test_1",
+  "object": "setup_intent",
+  "status": "succeeded",
+  "customer": "cus_test123",
+  "payment_method": "pm_test_1"
+}

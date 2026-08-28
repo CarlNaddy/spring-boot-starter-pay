@@ -20,6 +20,7 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.Invoice;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.PaymentMethod;
+import com.stripe.model.SetupIntent;
 import com.stripe.model.Subscription;
 import com.stripe.param.PaymentIntentRetrieveParams;
 import com.stripe.param.SubscriptionRetrieveParams;
@@ -89,6 +90,7 @@ public class StripeStateSynchronizer implements PayStateSynchronizer {
                 case INVOICE_PAID, INVOICE_PAYMENT_FAILED, INVOICE_FINALIZED -> syncInvoice(event);
                 case PAYMENT_METHOD_ATTACHED, PAYMENT_METHOD_UPDATED -> syncPaymentMethod(event);
                 case PAYMENT_METHOD_DETACHED -> detachPaymentMethod(event);
+                case CHECKOUT_COMPLETED -> syncCheckout(event);
                 case CUSTOMER_UPDATED -> syncCustomer(event);
                 case CUSTOMER_DELETED -> deleteCustomer(event);
                 case UNKNOWN -> event.id(PayWebhookEvent.CHARGE_ID) != null
@@ -204,6 +206,56 @@ public class StripeStateSynchronizer implements PayStateSynchronizer {
         }
         PayCustomer row = mapper.upsertCustomer(client.v1().customers().retrieve(id), event.occurredAt());
         return row == null ? SyncOutcome.NOT_FOUND : SyncOutcome.UPDATED;
+    }
+
+    private SyncOutcome syncCheckout(PayWebhookEvent event) throws StripeException {
+        String sessionId = event.id(PayWebhookEvent.CHECKOUT_SESSION_ID);
+        if (sessionId == null) {
+            return SyncOutcome.SKIPPED_UNMAPPED;
+        }
+        com.stripe.model.checkout.Session session =
+                client.v1().checkout().sessions().retrieve(sessionId);
+        PayCustomer owner = session.getCustomer() == null ? null
+                : customers.findByProcessorAndProcessorId("stripe", session.getCustomer()).orElse(null);
+        if (owner == null) {
+            return SyncOutcome.NOT_FOUND;
+        }
+
+        if (session.getSubscription() != null) {
+            PaySubscription existing = subscriptions.findByProcessorId(session.getSubscription()).orElse(null);
+            Subscription subscription = client.v1().subscriptions().retrieve(session.getSubscription(),
+                    SubscriptionRetrieveParams.builder().addExpand("items").build());
+            PaySubscription row = mapper.upsertSubscription(subscription, owner,
+                    existing != null ? existing.getName() : "default", event.occurredAt());
+            return outcome(existing, row);
+        }
+        if (session.getPaymentIntent() != null) {
+            PayCharge existing = charges.findByProcessorId(session.getPaymentIntent()).orElse(null);
+            PaymentIntent intent = client.v1().paymentIntents().retrieve(session.getPaymentIntent(),
+                    PaymentIntentRetrieveParams.builder()
+                            .addExpand("latest_charge").addExpand("payment_method").build());
+            PayCharge row = mapper.upsertCharge(intent, owner, event.occurredAt());
+            return outcome(existing, row);
+        }
+        if (session.getSetupIntent() != null) {
+            SetupIntent setupIntent = client.v1().setupIntents().retrieve(session.getSetupIntent());
+            if (setupIntent.getPaymentMethod() == null) {
+                return SyncOutcome.SKIPPED_UNMAPPED;
+            }
+            PayPaymentMethod existing =
+                    paymentMethods.findByProcessorId(setupIntent.getPaymentMethod()).orElse(null);
+            PaymentMethod paymentMethod =
+                    client.v1().paymentMethods().retrieve(setupIntent.getPaymentMethod());
+            PayPaymentMethod row = mapper.upsertPaymentMethod(paymentMethod, owner, event.occurredAt());
+            if (row != null) {
+                row.setDefault(true);
+                paymentMethods.save(row);
+                owner.setDefaultPaymentMethodId(row.getProcessorId());
+                customers.save(owner);
+            }
+            return outcome(existing, row);
+        }
+        return SyncOutcome.SKIPPED_UNMAPPED;
     }
 
     private SyncOutcome deleteCustomer(PayWebhookEvent event) {
