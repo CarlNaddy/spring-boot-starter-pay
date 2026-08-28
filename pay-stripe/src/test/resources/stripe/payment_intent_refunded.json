@@ -1,0 +1,18 @@
+{
+  "id": "pi_test_succeeded",
+  "object": "payment_intent",
+  "status": "succeeded",
+  "amount": 2000,
+  "currency": "usd",
+  "customer": "cus_test123",
+  "latest_charge": {
+    "id": "ch_1",
+    "object": "charge",
+    "payment_intent": "pi_test_succeeded",
+    "customer": "cus_test123",
+    "amount": 2000,
+    "currency": "usd",
+    "status": "succeeded",
+    "amount_refunded": 2000
+  }
+}

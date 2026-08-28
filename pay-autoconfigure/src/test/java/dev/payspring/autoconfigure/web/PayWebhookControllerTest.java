@@ -32,6 +32,8 @@ import dev.payspring.core.event.PayWebhookEvent;
 import dev.payspring.core.exception.PayInvalidWebhookSignatureException;
 import dev.payspring.core.processor.PaymentProcessor;
 import dev.payspring.core.processor.PaymentProcessorRegistry;
+import dev.payspring.core.sync.PayStateSynchronizer;
+import dev.payspring.core.sync.PayStateSynchronizer.SyncOutcome;
 import dev.payspring.core.webhook.WebhookIdempotencyGuard;
 import java.time.Instant;
 import java.util.Map;
@@ -47,6 +49,7 @@ class PayWebhookControllerTest {
     private final PaymentProcessorRegistry registry = mock(PaymentProcessorRegistry.class);
     private final PayEventDispatcher dispatcher = mock(PayEventDispatcher.class);
     private final WebhookIdempotencyGuard guard = mock(WebhookIdempotencyGuard.class);
+    private final PayStateSynchronizer synchronizer = mock(PayStateSynchronizer.class);
     private final PaymentProcessor stripe = mock(PaymentProcessor.class);
 
     private MockMvc mvc;
@@ -61,8 +64,9 @@ class PayWebhookControllerTest {
         when(stripe.name()).thenReturn("stripe");
         when(registry.find("stripe")).thenReturn(Optional.of(stripe));
         when(registry.find(eq("paddle"))).thenReturn(Optional.empty());
+        when(synchronizer.sync(any())).thenReturn(SyncOutcome.UPDATED);
         PayWebhookController controller = new PayWebhookController(
-                registry, dispatcher, guard, PayWebhookObserver.NOOP);
+                registry, dispatcher, guard, synchronizer, PayWebhookObserver.NOOP);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .addPlaceholderValue("pay.webhook-path", "/pay/webhooks")
                 .build();
@@ -123,6 +127,53 @@ class PayWebhookControllerTest {
                 .thenThrow(new RuntimeException("guard exploded"));
 
         mvc.perform(post("/pay/webhooks/stripe").content("{}")).andExpect(status().isInternalServerError());
+    }
+
+    @Test
+    void syncRunsBeforeDispatch() throws Exception {
+        when(stripe.parseWebhook(anyString(), any())).thenReturn(event());
+        when(guard.markReceived(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+
+        mvc.perform(post("/pay/webhooks/stripe").content("{}")).andExpect(status().isOk());
+
+        var order = org.mockito.Mockito.inOrder(synchronizer, dispatcher, guard);
+        order.verify(synchronizer).sync(any());
+        order.verify(dispatcher).dispatch(any(), anyString());
+        order.verify(guard).markProcessed("stripe", "evt_1");
+    }
+
+    @Test
+    void syncFailureIs500AndLeavesEventUnprocessed() throws Exception {
+        when(stripe.parseWebhook(anyString(), any())).thenReturn(event());
+        when(guard.markReceived(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+        when(synchronizer.sync(any())).thenThrow(new RuntimeException("stripe retrieve failed"));
+
+        mvc.perform(post("/pay/webhooks/stripe").content("{}")).andExpect(status().isInternalServerError());
+
+        verify(dispatcher, never()).dispatch(any(), anyString());
+        verify(guard, never()).markProcessed(anyString(), anyString());
+    }
+
+    @Test
+    void skippedSyncOutcomeStillDispatchesAnd200() throws Exception {
+        when(stripe.parseWebhook(anyString(), any())).thenReturn(event());
+        when(guard.markReceived(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+        when(synchronizer.sync(any())).thenReturn(SyncOutcome.SKIPPED_STALE);
+
+        mvc.perform(post("/pay/webhooks/stripe").content("{}")).andExpect(status().isOk());
+
+        verify(dispatcher).dispatch(any(), anyString());
+        verify(guard).markProcessed("stripe", "evt_1");
+    }
+
+    @Test
+    void duplicateEventDoesNotRunSync() throws Exception {
+        when(stripe.parseWebhook(anyString(), any())).thenReturn(event());
+        when(guard.markReceived(anyString(), anyString(), anyString(), anyString())).thenReturn(false);
+
+        mvc.perform(post("/pay/webhooks/stripe").content("{}")).andExpect(status().isConflict());
+
+        verify(synchronizer, never()).sync(any());
     }
 
     @Test

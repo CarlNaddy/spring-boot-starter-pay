@@ -39,4 +39,11 @@ public interface PayWebhookObserver {
      * sample around it. Any exception from {@code dispatch} propagates unchanged.
      */
     void observe(String processorName, PayWebhookEvent event, Runnable dispatch);
+
+    /**
+     * Record the result of the state-sync step as
+     * {@code pay.webhooks.synced{type,processor,outcome}}. No-op by default.
+     */
+    default void recordSync(String processorName, PayWebhookEvent event, String outcome) {
+    }
 }

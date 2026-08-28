@@ -16,6 +16,7 @@
 package dev.payspring.stripe;
 
 import com.stripe.model.Charge;
+import com.stripe.model.Customer;
 import com.stripe.model.Invoice;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.PaymentMethod;
@@ -287,6 +288,52 @@ public class StripeSyncMapper {
             row.setLastEventAt(eventTime);
         }
         return invoices.save(row);
+    }
+
+    // --- customers ------------------------------------------------------
+
+    /**
+     * Reconcile a local {@link PayCustomer} with a Stripe {@code customer.updated}
+     * event: refresh email/name/currency/default payment method. Returns
+     * {@code null} when the customer is not tracked locally.
+     */
+    public PayCustomer upsertCustomer(Customer customer, Instant eventTime) {
+        PayCustomer row = customers.findByProcessorAndProcessorId(PROCESSOR, customer.getId()).orElse(null);
+        if (row == null) {
+            log.warn("customer.updated for untracked Stripe customer {}", customer.getId());
+            return null;
+        }
+        row.setEmail(customer.getEmail());
+        row.setName(customer.getName());
+        if (customer.getCurrency() != null) {
+            row.setCurrency(customer.getCurrency().toUpperCase(Locale.ROOT));
+        }
+        if (customer.getInvoiceSettings() != null
+                && customer.getInvoiceSettings().getDefaultPaymentMethod() != null) {
+            row.setDefaultPaymentMethodId(customer.getInvoiceSettings().getDefaultPaymentMethod());
+        }
+        if (eventTime != null) {
+            row.setLastEventAt(eventTime);
+        }
+        return customers.save(row);
+    }
+
+    /**
+     * Handle {@code customer.deleted}: keep the row and its billing history, just
+     * record that the processor customer is gone. Returns {@code null} when the
+     * customer is not tracked locally.
+     */
+    public PayCustomer markCustomerDeleted(String stripeCustomerId, Instant eventTime) {
+        PayCustomer row = customers.findByProcessorAndProcessorId(PROCESSOR, stripeCustomerId).orElse(null);
+        if (row == null) {
+            return null;
+        }
+        row.getMetadata().put("processor_deleted_at",
+                (eventTime != null ? eventTime : Instant.now()).toString());
+        if (eventTime != null) {
+            row.setLastEventAt(eventTime);
+        }
+        return customers.save(row);
     }
 
     // --- shared helpers --------------------------------------------------

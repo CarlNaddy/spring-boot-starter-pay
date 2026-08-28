@@ -20,6 +20,7 @@ import dev.payspring.core.event.PayWebhookEvent;
 import dev.payspring.core.exception.PayInvalidWebhookSignatureException;
 import dev.payspring.core.processor.PaymentProcessor;
 import dev.payspring.core.processor.PaymentProcessorRegistry;
+import dev.payspring.core.sync.PayStateSynchronizer;
 import dev.payspring.core.webhook.WebhookIdempotencyGuard;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
@@ -39,13 +40,19 @@ import org.springframework.web.bind.annotation.RestController;
  * so one endpoint serves every processor.
  *
  * <h2>Status contract</h2>
+ * <p>Order: verify → dedupe → <strong>state sync</strong> → dispatch →
+ * mark-processed. The {@link PayStateSynchronizer} upserts the local row the
+ * event describes <em>before</em> the typed Spring event fires, so domain
+ * {@code @EventListener}s see already-updated state.</p>
+ *
  * <ul>
  *   <li>{@code 404} — no processor registered under {@code processorName}</li>
  *   <li>{@code 400} — signature verification failed (logged at warn, body not logged)</li>
- *   <li>{@code 409} — this event id was already received (no dispatch)</li>
+ *   <li>{@code 409} — this event id was already received (no sync, no dispatch)</li>
  *   <li>{@code 500} — an unexpected failure in the idempotency guard, parsing, or
- *       the dispatcher itself (the provider will retry)</li>
- *   <li>{@code 200} — success, <em>including when a domain {@code @EventListener}
+ *       the state sync (the provider will retry; the event is NOT marked processed)</li>
+ *   <li>{@code 200} — success, including a {@code SKIPPED_*} / {@code NOT_FOUND}
+ *       sync outcome, and <em>including when a domain {@code @EventListener}
  *       throws</em></li>
  * </ul>
  *
@@ -70,13 +77,16 @@ public class PayWebhookController {
     private final PaymentProcessorRegistry registry;
     private final PayEventDispatcher dispatcher;
     private final WebhookIdempotencyGuard idempotencyGuard;
+    private final PayStateSynchronizer synchronizer;
     private final PayWebhookObserver observer;
 
     public PayWebhookController(PaymentProcessorRegistry registry, PayEventDispatcher dispatcher,
-            WebhookIdempotencyGuard idempotencyGuard, PayWebhookObserver observer) {
+            WebhookIdempotencyGuard idempotencyGuard, PayStateSynchronizer synchronizer,
+            PayWebhookObserver observer) {
         this.registry = registry;
         this.dispatcher = dispatcher;
         this.idempotencyGuard = idempotencyGuard;
+        this.synchronizer = synchronizer;
         this.observer = observer;
     }
 
@@ -116,12 +126,19 @@ public class PayWebhookController {
                 return ResponseEntity.status(HttpStatus.CONFLICT).build();
             }
 
+            PayStateSynchronizer.SyncOutcome outcome = synchronizer.sync(event);
+            observer.recordSync(processor.name(), event, outcome.name());
+            if (outcome != PayStateSynchronizer.SyncOutcome.CREATED
+                    && outcome != PayStateSynchronizer.SyncOutcome.UPDATED) {
+                log.debug("Webhook {} for '{}' synced with outcome {}", eventId, processorName, outcome);
+            }
+
             observer.observe(processor.name(), event, () -> dispatcher.dispatch(event, body));
             idempotencyGuard.markProcessed(processor.name(), eventId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            log.error("Webhook processing failed for '{}' event {} — returning 500 so the provider retries",
-                    processorName, eventId, e);
+            log.error("Webhook processing failed for '{}' event {} — returning 500 so the provider retries "
+                    + "(event left unprocessed)", processorName, eventId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

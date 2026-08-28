@@ -67,8 +67,13 @@ public class JpaWebhookIdempotencyGuard implements WebhookIdempotencyGuard {
     @Override
     @Transactional
     public void markProcessed(String processor, String eventId) {
+        Instant now = Instant.now();
         repository.findByProcessorAndProcessorEventId(processor, eventId).ifPresentOrElse(
-                row -> row.markProcessed(Instant.now()),
+                row -> {
+                    row.markProcessed(now);
+                    // In the webhook flow the state sync ran just before this call.
+                    row.setSyncedAt(now);
+                },
                 () -> log.warn("markProcessed called for unknown webhook {}/{}", processor, eventId));
     }
 }

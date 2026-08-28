@@ -45,4 +45,12 @@ public class PayWebhookMetricsObserver implements PayWebhookObserver {
             sample.stop(registry.timer("pay.webhooks.processing.duration", "processor", processorName));
         }
     }
+
+    @Override
+    public void recordSync(String processorName, PayWebhookEvent event, String outcome) {
+        registry.counter("pay.webhooks.synced",
+                "type", event.type().name(),
+                "processor", processorName,
+                "outcome", outcome).increment();
+    }
 }

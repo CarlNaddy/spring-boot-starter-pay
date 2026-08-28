@@ -51,6 +51,19 @@ class PayMetricsTest {
     }
 
     @Test
+    void recordSyncCountsTheOutcome() {
+        PayWebhookMetricsObserver observer = new PayWebhookMetricsObserver(registry);
+        PayWebhookEvent event = new PayWebhookEvent("stripe", "evt_3",
+                PayWebhookEvent.Type.SUBSCRIPTION_CREATED, Instant.EPOCH, Map.of());
+
+        observer.recordSync("stripe", event, "CREATED");
+
+        assertThat(registry.get("pay.webhooks.synced")
+                .tags("type", "SUBSCRIPTION_CREATED", "processor", "stripe", "outcome", "CREATED")
+                .counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
     void webhookObserverStillRecordsTimingWhenDispatchThrows() {
         PayWebhookMetricsObserver observer = new PayWebhookMetricsObserver(registry);
         PayWebhookEvent event = new PayWebhookEvent("stripe", "evt_2",

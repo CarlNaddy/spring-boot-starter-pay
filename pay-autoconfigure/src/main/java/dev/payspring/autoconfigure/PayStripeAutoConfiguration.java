@@ -23,8 +23,15 @@ import dev.payspring.core.repository.PayInvoiceRepository;
 import dev.payspring.core.repository.PayPaymentMethodRepository;
 import dev.payspring.core.repository.PayPriceRepository;
 import dev.payspring.core.repository.PaySubscriptionRepository;
+import dev.payspring.core.sync.PayStateSynchronizer;
 import dev.payspring.stripe.StripeClientFactory;
+import dev.payspring.stripe.StripeErrorTranslator;
+import dev.payspring.stripe.StripeEventMapper;
+import dev.payspring.stripe.StripeIdMapper;
 import dev.payspring.stripe.StripeProcessor;
+import dev.payspring.stripe.StripeStateSynchronizer;
+import dev.payspring.stripe.StripeSyncMapper;
+import dev.payspring.stripe.StripeWebhookVerifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -36,10 +43,11 @@ import org.springframework.context.annotation.Bean;
  * app depends on {@code pay-stripe}) and {@code pay.stripe.enabled} is not false.
  *
  * <p>The {@link StripeClient} is {@code @ConditionalOnMissingBean}, so an app can
- * supply a pre-built client (custom HTTP client, Connect account, …). The
- * {@link StripeProcessor} bean is {@code @ConditionalOnMissingBean(name=…)} rather
- * than by type: several processors may coexist, each joining the
- * {@code PaymentProcessorRegistry}.</p>
+ * supply a pre-built client. The single {@link StripeSyncMapper} bean is shared
+ * by the {@link StripeProcessor} (mutating SPI) and the
+ * {@link StripeStateSynchronizer} (webhook sync) — one Stripe-object → entity
+ * mapping. The {@code StripeProcessor} bean is {@code @ConditionalOnMissingBean}
+ * by name so several processors may coexist in the registry.</p>
  */
 @AutoConfiguration(after = PayAutoConfiguration.class)
 @ConditionalOnClass(StripeClient.class)
@@ -57,12 +65,54 @@ public class PayStripeAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(name = "stripePaymentProcessor")
-    public PaymentProcessor stripePaymentProcessor(StripeClient stripeClient, PayProperties properties,
-            PayCustomerRepository customers, PayChargeRepository charges,
+    @ConditionalOnMissingBean
+    public StripeSyncMapper stripeSyncMapper(PayCustomerRepository customers, PayChargeRepository charges,
             PaySubscriptionRepository subscriptions, PayPaymentMethodRepository paymentMethods,
             PayInvoiceRepository invoices, PayPriceRepository prices) {
-        return new StripeProcessor(stripeClient, properties.getStripe().getWebhookSecret(),
-                customers, charges, subscriptions, paymentMethods, invoices, prices);
+        return new StripeSyncMapper(customers, charges, subscriptions, paymentMethods, invoices, prices);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public StripeErrorTranslator stripeErrorTranslator() {
+        return new StripeErrorTranslator();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public StripeIdMapper stripeIdMapper() {
+        return new StripeIdMapper();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public StripeEventMapper stripeEventMapper() {
+        return new StripeEventMapper();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public StripeWebhookVerifier stripeWebhookVerifier(PayProperties properties) {
+        return new StripeWebhookVerifier(properties.getStripe().getWebhookSecret());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "stripePaymentProcessor")
+    public PaymentProcessor stripePaymentProcessor(StripeClient client, StripeWebhookVerifier verifier,
+            StripeEventMapper eventMapper, StripeErrorTranslator errorTranslator, StripeIdMapper idMapper,
+            StripeSyncMapper syncMapper, PayCustomerRepository customers,
+            PaySubscriptionRepository subscriptions, PayChargeRepository charges) {
+        return new StripeProcessor(client, verifier, eventMapper, errorTranslator, idMapper, syncMapper,
+                customers, subscriptions, charges);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(PayStateSynchronizer.class)
+    public StripeStateSynchronizer stripeStateSynchronizer(StripeClient client, StripeSyncMapper syncMapper,
+            StripeErrorTranslator errorTranslator, PaySubscriptionRepository subscriptions,
+            PayChargeRepository charges, PayInvoiceRepository invoices,
+            PayPaymentMethodRepository paymentMethods, PayCustomerRepository customers) {
+        return new StripeStateSynchronizer(client, syncMapper, errorTranslator, subscriptions, charges,
+                invoices, paymentMethods, customers);
     }
 }

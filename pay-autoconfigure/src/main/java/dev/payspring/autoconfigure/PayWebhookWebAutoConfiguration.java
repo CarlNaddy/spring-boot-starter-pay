@@ -20,6 +20,8 @@ import dev.payspring.autoconfigure.web.PayWebhookObserver;
 import dev.payspring.core.event.PayEventDispatcher;
 import dev.payspring.core.processor.PaymentProcessor;
 import dev.payspring.core.processor.PaymentProcessorRegistry;
+import dev.payspring.core.sync.NoOpStateSynchronizer;
+import dev.payspring.core.sync.PayStateSynchronizer;
 import dev.payspring.core.webhook.WebhookIdempotencyGuard;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -34,8 +36,11 @@ import org.springframework.context.annotation.Bean;
 /**
  * Mounts the {@link PayWebhookController} at {@code ${pay.webhook-path}/{processor}}
  * when a {@link PaymentProcessor} is present, this is a servlet web app, and
- * {@code pay.auto-webhook-endpoint} is not false. A host app that wants its own
- * webhook handling sets {@code pay.auto-webhook-endpoint=false}.
+ * {@code pay.auto-webhook-endpoint} is not false.
+ *
+ * <p>Also supplies the {@link NoOpStateSynchronizer} fallback — it runs after
+ * {@link PayStripeAutoConfiguration}, so a processor that ships a real
+ * {@link PayStateSynchronizer} (Stripe does) wins.</p>
  */
 @AutoConfiguration(after = {PayAutoConfiguration.class, PayStripeAutoConfiguration.class})
 @AutoConfigureAfter(WebMvcAutoConfiguration.class)
@@ -45,11 +50,17 @@ import org.springframework.context.annotation.Bean;
 public class PayWebhookWebAutoConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean(PayStateSynchronizer.class)
+    public PayStateSynchronizer payStateSynchronizer() {
+        return new NoOpStateSynchronizer();
+    }
+
+    @Bean
     @ConditionalOnMissingBean
     public PayWebhookController payWebhookController(PaymentProcessorRegistry registry,
             PayEventDispatcher dispatcher, WebhookIdempotencyGuard idempotencyGuard,
-            ObjectProvider<PayWebhookObserver> observer) {
-        return new PayWebhookController(registry, dispatcher, idempotencyGuard,
+            PayStateSynchronizer synchronizer, ObjectProvider<PayWebhookObserver> observer) {
+        return new PayWebhookController(registry, dispatcher, idempotencyGuard, synchronizer,
                 observer.getIfAvailable(() -> PayWebhookObserver.NOOP));
     }
 }

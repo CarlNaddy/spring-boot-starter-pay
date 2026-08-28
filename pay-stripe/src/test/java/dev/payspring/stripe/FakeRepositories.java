@@ -18,6 +18,7 @@ package dev.payspring.stripe;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -112,10 +113,24 @@ final class FakeRepositories {
         });
         lenient().when(prices.findByProcessorAndProcessorId(eq("stripe"), anyString()))
                 .thenAnswer(i -> Optional.ofNullable(priceStore.get(i.<String>getArgument(1))));
+
+        lenient().doAnswer(i -> {
+            paymentMethodStore.remove(((PayPaymentMethod) i.getArgument(0)).getProcessorId());
+            return null;
+        }).when(paymentMethods).delete(any());
     }
 
     StripeProcessor processor(com.stripe.StripeClient client, String webhookSecret) {
         return new StripeProcessor(client, webhookSecret, customers, charges, subscriptions,
                 paymentMethods, invoices, prices);
+    }
+
+    StripeSyncMapper syncMapper() {
+        return new StripeSyncMapper(customers, charges, subscriptions, paymentMethods, invoices, prices);
+    }
+
+    StripeStateSynchronizer synchronizer(com.stripe.StripeClient client) {
+        return new StripeStateSynchronizer(client, syncMapper(), new StripeErrorTranslator(),
+                subscriptions, charges, invoices, paymentMethods, customers);
     }
 }
