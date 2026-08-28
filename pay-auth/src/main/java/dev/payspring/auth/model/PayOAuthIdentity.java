@@ -18,6 +18,7 @@ package dev.payspring.auth.model;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.UuidGenerator;
 
 /**
  * Links a {@link PayUser} to an account on an external OAuth2/OIDC provider
@@ -26,16 +27,16 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "pay_oauth_identities", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_pay_oauth_provider_subject", columnNames = {"provider", "providerUserId"})
+        @UniqueConstraint(name = "uk_pay_oauth_provider_subject", columnNames = {"provider", "provider_user_id"})
 })
 public class PayOAuthIdentity {
 
     @Id
-    @GeneratedValue
+    @UuidGenerator(style = UuidGenerator.Style.TIME)
     private UUID id;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "pay_user_id")
+    @JoinColumn(name = "pay_user_id", nullable = false)
     private PayUser user;
 
     /** Registration id from Spring Security's ClientRegistrationRepository, e.g. "google". */
@@ -43,12 +44,12 @@ public class PayOAuthIdentity {
     private String provider;
 
     /** The stable subject/id from the provider (OIDC "sub", or provider-specific user id). */
-    @Column(nullable = false)
+    @Column(name = "provider_user_id", nullable = false)
     private String providerUserId;
 
     private String email;
 
-    @Column(nullable = false)
+    @Column(name = "linked_at", nullable = false)
     private Instant linkedAt = Instant.now();
 
     protected PayOAuthIdentity() {

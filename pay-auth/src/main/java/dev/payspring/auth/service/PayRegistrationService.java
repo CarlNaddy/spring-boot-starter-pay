@@ -16,43 +16,43 @@
 package dev.payspring.auth.service;
 
 import dev.payspring.auth.event.PayUserRegisteredEvent;
+import dev.payspring.auth.exception.AuthExceptions.EmailAlreadyRegisteredException;
 import dev.payspring.auth.model.PayUser;
 import dev.payspring.auth.repository.PayUserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Creates an unverified {@link PayUser} from an email + password. Rejects a
+ * duplicate email ({@code 409}) and a password that fails {@link PayPasswordPolicy}
+ * ({@code 422}). On success it publishes {@link PayUserRegisteredEvent}; the
+ * first verification email is sent by {@code PayEmailVerificationService}'s
+ * after-commit listener on that event.
+ */
 public class PayRegistrationService {
 
-    private final PayUserRepository userRepository;
+    private final PayUserRepository users;
+    private final PayPasswordPolicy passwordPolicy;
     private final PasswordEncoder passwordEncoder;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher events;
 
-    public PayRegistrationService(PayUserRepository userRepository,
-                                   PasswordEncoder passwordEncoder,
-                                   ApplicationEventPublisher eventPublisher) {
-        this.userRepository = userRepository;
+    public PayRegistrationService(PayUserRepository users, PayPasswordPolicy passwordPolicy,
+            PasswordEncoder passwordEncoder, ApplicationEventPublisher events) {
+        this.users = users;
+        this.passwordPolicy = passwordPolicy;
         this.passwordEncoder = passwordEncoder;
-        this.eventPublisher = eventPublisher;
+        this.events = events;
     }
 
     @Transactional
     public PayUser register(String email, String rawPassword) {
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new EmailAlreadyRegisteredException(email);
+        if (users.existsByEmailIgnoreCase(email)) {
+            throw new EmailAlreadyRegisteredException();
         }
-        PayUser user = new PayUser(email, passwordEncoder.encode(rawPassword));
-        // MVP default: unverified until an email-confirmation flow marks it true.
-        // Wire your own mailer + confirmation token endpoint; this starter
-        // deliberately doesn't ship an email provider integration.
-        user = userRepository.save(user);
-        eventPublisher.publishEvent(new PayUserRegisteredEvent(this, user.getId(), user.getEmail()));
+        passwordPolicy.check(rawPassword);
+        PayUser user = users.save(new PayUser(email, passwordEncoder.encode(rawPassword)));
+        events.publishEvent(new PayUserRegisteredEvent(this, user.getId(), user.getEmail()));
         return user;
-    }
-
-    public static class EmailAlreadyRegisteredException extends RuntimeException {
-        public EmailAlreadyRegisteredException(String email) {
-            super("An account with email " + email + " already exists");
-        }
     }
 }

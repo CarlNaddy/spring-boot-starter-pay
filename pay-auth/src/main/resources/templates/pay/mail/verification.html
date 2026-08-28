@@ -1,0 +1,7 @@
+<div>
+  <p>Hi <span th:text="${name}">there</span>,</p>
+  <p>Confirm your email address to finish setting up your account:</p>
+  <p><a th:href="${link}" th:text="${link}">Confirm email</a></p>
+  <p>This link expires in <span th:text="${ttlHours}">24</span> hours.
+     If you didn't create an account, ignore this email.</p>
+</div>
