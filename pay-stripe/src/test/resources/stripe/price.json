@@ -1,0 +1,10 @@
+{
+  "id": "price_basic",
+  "object": "price",
+  "unit_amount": 1500,
+  "currency": "usd",
+  "nickname": "Basic monthly",
+  "active": true,
+  "product": "prod_test",
+  "recurring": { "interval": "month", "interval_count": 1 }
+}

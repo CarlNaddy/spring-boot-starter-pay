@@ -1,0 +1,7 @@
+{
+  "id": "pm_test_1",
+  "object": "payment_method",
+  "type": "card",
+  "customer": "cus_test123",
+  "card": { "brand": "visa", "last4": "4242", "exp_month": 8, "exp_year": 2029 }
+}

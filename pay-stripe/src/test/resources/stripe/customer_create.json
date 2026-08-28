@@ -1,0 +1,7 @@
+{
+  "id": "cus_test123",
+  "object": "customer",
+  "email": "ada@example.com",
+  "name": "Ada Lovelace",
+  "metadata": { "ownerType": "User", "ownerId": "42" }
+}

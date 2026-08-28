@@ -1,0 +1,9 @@
+{
+  "id": "pi_test_succeeded",
+  "object": "payment_intent",
+  "status": "succeeded",
+  "amount": 2000,
+  "currency": "usd",
+  "customer": "cus_test123",
+  "client_secret": "pi_test_succeeded_secret"
+}

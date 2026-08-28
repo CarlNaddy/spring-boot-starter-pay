@@ -1,0 +1,9 @@
+{
+  "id": "pi_test_sca",
+  "object": "payment_intent",
+  "status": "requires_action",
+  "amount": 2000,
+  "currency": "usd",
+  "customer": "cus_test123",
+  "client_secret": "pi_test_sca_secret_abc"
+}

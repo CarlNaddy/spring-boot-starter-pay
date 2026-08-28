@@ -1,0 +1,8 @@
+{
+  "id": "re_test_1",
+  "object": "refund",
+  "status": "succeeded",
+  "amount": 2000,
+  "currency": "usd",
+  "payment_intent": "pi_test_succeeded"
+}

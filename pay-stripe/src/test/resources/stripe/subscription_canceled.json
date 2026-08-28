@@ -1,0 +1,19 @@
+{
+  "id": "sub_test_1",
+  "object": "subscription",
+  "status": "canceled",
+  "customer": "cus_test123",
+  "cancel_at_period_end": false,
+  "ended_at": 1733100000,
+  "items": {
+    "object": "list",
+    "data": [
+      {
+        "id": "si_1",
+        "object": "subscription_item",
+        "quantity": 1,
+        "price": { "id": "price_pro", "object": "price" }
+      }
+    ]
+  }
+}

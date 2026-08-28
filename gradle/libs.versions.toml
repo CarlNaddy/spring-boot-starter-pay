@@ -7,12 +7,14 @@
 
 [versions]
 stripe-java = "33.4.0"        # not in the Spring Boot BOM; track the current 33.x line
-wiremock = "3.13.1"           # com.github.tomakehurst -> org.wiremock since 3.x
+wiremock = "3.13.1"           # standalone (shaded) jar: avoids an httpclient5 version
+                              # clash with the Spring Boot 3.3.x BOM (which pins 5.3.1
+                              # while WireMock 3.13 needs 5.4+)
 lombok = "1.18.34"
 
 [libraries]
 stripe-java = { module = "com.stripe:stripe-java", version.ref = "stripe-java" }
-wiremock = { module = "org.wiremock:wiremock", version.ref = "wiremock" }
+wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 
 # --- BOM-managed (no version here on purpose) ---

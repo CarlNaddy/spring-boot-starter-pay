@@ -1,0 +1,7 @@
+{
+  "id": "seti_test_1",
+  "object": "setup_intent",
+  "status": "requires_payment_method",
+  "client_secret": "seti_test_1_secret_xyz",
+  "customer": "cus_test123"
+}

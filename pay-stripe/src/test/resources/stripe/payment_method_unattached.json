@@ -1,0 +1,7 @@
+{
+  "id": "pm_orphan",
+  "object": "payment_method",
+  "type": "card",
+  "customer": null,
+  "card": { "brand": "visa", "last4": "4242", "exp_month": 8, "exp_year": 2029 }
+}

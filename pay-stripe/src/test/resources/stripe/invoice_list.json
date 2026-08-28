@@ -1,0 +1,19 @@
+{
+  "object": "list",
+  "url": "/v1/invoices",
+  "has_more": false,
+  "data": [
+    {
+      "id": "in_test_1",
+      "object": "invoice",
+      "status": "paid",
+      "amount_due": 1500,
+      "amount_paid": 1500,
+      "currency": "usd",
+      "customer": "cus_test123",
+      "period_start": 1733011200,
+      "period_end": 1735689600,
+      "hosted_invoice_url": "https://pay.stripe.com/invoice/in_test_1"
+    }
+  ]
+}
