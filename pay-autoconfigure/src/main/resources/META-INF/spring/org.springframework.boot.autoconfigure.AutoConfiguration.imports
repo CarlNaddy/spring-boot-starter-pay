@@ -4,3 +4,4 @@ dev.payspring.autoconfigure.PayFakeProcessorAutoConfiguration
 dev.payspring.autoconfigure.PayWebhookWebAutoConfiguration
 dev.payspring.autoconfigure.metrics.PayMetricsAutoConfiguration
 dev.payspring.autoconfigure.health.PayStripeHealthAutoConfiguration
+dev.payspring.autoconfigure.mail.PayBillingMailAutoConfiguration

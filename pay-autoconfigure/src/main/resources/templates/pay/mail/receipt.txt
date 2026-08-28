@@ -1,0 +1,7 @@
+${businessName} — payment receipt
+
+We received your payment of ${amount} ${currency} on ${date}.
+Card ending ${last4}
+Reference: ${reference}
+
+Thank you.

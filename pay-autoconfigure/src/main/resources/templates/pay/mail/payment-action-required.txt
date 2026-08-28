@@ -1,0 +1,6 @@
+${businessName} — action needed
+
+Your payment of ${amount} ${currency} needs an extra step to complete.
+Reason: ${reason}
+
+Complete it here: ${link}

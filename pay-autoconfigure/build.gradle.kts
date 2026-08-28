@@ -5,6 +5,7 @@
 
 dependencies {
     api(project(":pay-core"))
+    api(project(":pay-mail"))
     compileOnly(project(":pay-stripe"))
 
     api("org.springframework.boot:spring-boot-autoconfigure")
@@ -12,6 +13,7 @@ dependencies {
     api("org.springframework.boot:spring-boot-starter-web")
 
     compileOnly("org.springframework.boot:spring-boot-starter-actuator")
+    compileOnly("org.springframework:spring-context-support")
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("org.flywaydb:flyway-core")
 

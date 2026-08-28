@@ -30,6 +30,9 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "pay")
 public class PayProperties {
 
+    /** Business name shown in billing emails; falls back to a generic label when unset. */
+    private String businessName;
+
     /** Whether to auto-register the {@code POST ${pay.webhook-path}/{processor}} endpoint. */
     private boolean autoWebhookEndpoint = true;
 
@@ -71,6 +74,14 @@ public class PayProperties {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    public String getBusinessName() {
+        return businessName;
+    }
+
+    public void setBusinessName(String businessName) {
+        this.businessName = businessName;
     }
 
     public boolean isAutoWebhookEndpoint() {

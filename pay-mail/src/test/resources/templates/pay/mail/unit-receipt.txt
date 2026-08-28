@@ -1,0 +1,4 @@
+${businessName} receipt
+Amount: ${amount} ${currency}
+Card ending ${last4}
+Ref: ${reference}

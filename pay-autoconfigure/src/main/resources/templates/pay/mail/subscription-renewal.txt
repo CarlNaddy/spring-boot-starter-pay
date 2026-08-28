@@ -1,0 +1,5 @@
+${businessName} — subscription renewed
+
+Your subscription renewed for ${amount} ${currency}.
+Next period ends: ${periodEnd}
+Invoice: ${link}

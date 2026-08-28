@@ -1,0 +1,4 @@
+${businessName} — your trial is ending
+
+Your free trial ends on ${trialEndsAt}. After that your subscription (${priceId})
+begins billing. No action is needed to continue.

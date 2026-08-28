@@ -1,0 +1,8 @@
+<div>
+  <h2 th:text="${businessName} + ' — payment receipt'">Payment receipt</h2>
+  <p>We received your payment of <strong th:text="${amount} + ' ' + ${currency}">0.00</strong>
+     on <span th:text="${date}">date</span>.</p>
+  <p>Card ending <span th:text="${last4}">0000</span><br>
+     Reference: <span th:text="${reference}">ref</span></p>
+  <p>Thank you.</p>
+</div>

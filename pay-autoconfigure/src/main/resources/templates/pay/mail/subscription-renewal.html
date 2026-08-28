@@ -1,0 +1,6 @@
+<div>
+  <h2 th:text="${businessName} + ' — subscription renewed'">Subscription renewed</h2>
+  <p>Your subscription renewed for <strong th:text="${amount} + ' ' + ${currency}">0.00</strong>.</p>
+  <p>Next period ends: <span th:text="${periodEnd}">date</span><br>
+     <a th:href="${link}" th:text="${link}">View invoice</a></p>
+</div>

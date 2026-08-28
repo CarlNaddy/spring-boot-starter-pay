@@ -1,0 +1,7 @@
+<div>
+  <h2 th:text="${businessName} + ' — action needed'">Action needed</h2>
+  <p>Your payment of <strong th:text="${amount} + ' ' + ${currency}">0.00</strong>
+     needs an extra step to complete.</p>
+  <p>Reason: <span th:text="${reason}">reason</span></p>
+  <p><a th:href="${link}" th:text="${link}">Complete your payment</a></p>
+</div>

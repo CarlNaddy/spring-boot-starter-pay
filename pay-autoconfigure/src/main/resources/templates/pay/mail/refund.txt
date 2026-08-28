@@ -1,0 +1,4 @@
+${businessName} — refund processed
+
+We have refunded ${refundedAmount} ${currency} to your card ending ${last4}.
+Original charge: ${reference}
