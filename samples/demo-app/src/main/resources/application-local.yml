@@ -10,9 +10,17 @@
 # Then, for a credential-free run:
 #   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local,demo-fake'
 #
-# or with Stripe test keys exported (STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET):
+# or with Stripe test keys (STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET):
 #   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'
+#
+# The `local` profile also imports an optional `.env` file (Java-properties
+# format, KEY=VALUE, no `export`, no quotes) from the working directory — for
+# `bootRun` that is `samples/demo-app/`. Copy `.env.example` there to `.env` and
+# fill in your Stripe test keys; the file is git-ignored. Placeholders like
+# ${STRIPE_API_KEY} in application.yml resolve against it.
 spring:
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: jdbc:postgresql://localhost:5432/demo
     username: demo

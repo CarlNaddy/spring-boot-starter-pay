@@ -6,14 +6,133 @@
 
 A Spring Boot equivalent of Ruby on Rails' [Pay](https://github.com/pay-rails/pay) gem:
 a processor-agnostic payments layer, plus an optional, separate auth starter with
-password login and OAuth2 social sign-in.
+password login and OAuth2 social sign-in, and an optional server-rendered admin UI.
 
-Two independent starters, composable but not coupled:
+Three independent pieces, composable but not coupled:
 
 | Module | What it gives you |
 |---|---|
-| `pay-starter` | `PayCustomer` / `PayCharge` / `PaySubscription` JPA entities, a `PaymentProcessor` interface, a Stripe adapter, a pre-wired `/pay/webhooks/stripe` endpoint, and normalized `ApplicationEvent`s for charge/subscription state changes. |
-| `pay-auth-autoconfigure` + `pay-auth` | `PayUser` entity, password registration/login, Google/GitHub OAuth2 login, email verification flow, and (if `pay-starter` is also on the classpath) auto-creation of a `PayCustomer` per new user. |
+| `pay-starter` | `PayCustomer` / `PayCharge` / `PaySubscription` / `PayPaymentMethod` JPA entities, a `PaymentProcessor` interface, a `PaymentProcessorRegistry`, a Stripe adapter, a bundled `FakePaymentProcessor`, a pre-wired `/pay/webhooks/{processor}` endpoint that verifies signatures and syncs local rows, and normalized `ApplicationEvent`s for charge/subscription/invoice/payment-method changes. Hosted Stripe Checkout + Billing Portal are part of the SPI. |
+| `pay-auth-autoconfigure` + `pay-auth` | `PayUser` entity, password registration/login, email verification, password reset, account lockout, Google/GitHub/OIDC OAuth2 login, and (if `pay-starter` is also on the classpath) auto-creation of a `PayCustomer` per new user. Session-based; bring your own user model instead if you prefer — `pay-starter` never requires it. |
+| `pay-admin-autoconfigure` + `pay-admin` | Opt-in Thymeleaf admin UI (customers, subscriptions, charges, MRR, audit log) mounted at `/pay/admin`, behind a path-scoped Spring Security chain. Works with any auth mechanism — access is a configurable authority, not a dependency on `pay-auth`. |
+
+## Try it in two minutes
+
+The `samples/demo-app` module runs the whole journey —
+**register → verify → login → subscribe → swap plan → cancel → webhook events → admin UI** —
+with **no Stripe account and no credentials**, using the bundled `FakePaymentProcessor`.
+
+The only prerequisite is a PostgreSQL (Flyway migrations + JPA; there is no embedded
+DB on the app runtime).
+
+```bash
+# 1. a throwaway Postgres
+docker run --rm -e POSTGRES_DB=demo -e POSTGRES_USER=demo \
+  -e POSTGRES_PASSWORD=demo -p 5432:5432 postgres:16
+
+# 2. the app, credential-free profile (add ",local" for DEBUG logging)
+./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=demo-fake'
+```
+
+Then open <http://localhost:8080> and walk through it:
+
+| Step | Do this | What the starter does |
+|---|---|---|
+| 1 | `/register` — sign up with any email | `pay-auth` saves a `PayUser`; the bridge bean auto-creates a `PayCustomer` |
+| 2 | **read the app log** — the verification link is printed there (no SMTP configured, so `LoggingPayEmailSender` is used) | email-verification flow |
+| 3 | open the link, then log in at `/login` | session auth |
+| 4 | `/billing` → **Subscribe** to a plan | `PaymentProcessor.subscribe(...)`; `FakePaymentProcessor` drives the lifecycle and persists a `PaySubscription` |
+| 5 | **Swap plan** / **Cancel**, or use the **Checkout** / **Billing Portal** buttons (stub pages under the fake processor) | `swapPlan` / `cancel` / `createCheckoutSession` / `createBillingPortalSession` SPI calls; a demo `@EventListener` logs the normalized `PaySubscriptionEvent` — no Stripe types in sight |
+| 6 | log in as `admin@example.com` / `demo-admin-password`, open `/pay/admin` | the `pay-admin` UI + audit log |
+
+Prefer it headless? The same path runs as a test:
+
+```bash
+./gradlew :samples:demo-app:test --tests '*DemoJourneyIntegrationTest'
+```
+
+### Testing against a real Stripe test account
+
+Everything runs in Stripe **test mode** — you just feed the sample `sk_test_…`
+keys and drop the `demo-fake` profile. With `pay-stripe` on the classpath and no
+`demo-fake`, the Stripe processor is the only one registered and becomes the
+default automatically.
+
+1. **Create test prices.** Stripe Dashboard → toggle **Test mode** → Products → add
+   a product with one or two recurring prices. Copy the `price_…` id(s).
+2. **Forward webhooks with the Stripe CLI:**
+   ```bash
+   stripe login
+   stripe listen --forward-to localhost:8080/pay/webhooks/stripe
+   # prints:  Ready! Your webhook signing secret is whsec_xxxx
+   ```
+3. **Run the sample** with the keys in the environment (Postgres still required —
+   same `docker run … postgres:16` as above). The env vars must be set in the
+   **same shell** *before* `bootRun`, and the Gradle daemon restarted so the forked
+   JVM inherits them:
+
+   PowerShell:
+   ```powershell
+   $env:STRIPE_API_KEY = "sk_test_xxxx"
+   $env:STRIPE_WEBHOOK_SECRET = "whsec_xxxx"   # from `stripe listen`
+   $env:DEMO_PRICE_ID = "price_xxxx"
+
+   ./gradlew --stop                            # so the new env is inherited
+   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'
+   ```
+   bash / zsh:
+   ```bash
+   export STRIPE_API_KEY=sk_test_xxxx
+   export STRIPE_WEBHOOK_SECRET=whsec_xxxx
+   export DEMO_PRICE_ID=price_xxxx
+
+   ./gradlew --stop
+   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'
+   ```
+   (`local` only adds DEBUG logging; the default `application.yml` already enables
+   Stripe and reads those two variables.)
+
+   **Or use a `.env` file** instead of exporting: copy
+   `samples/demo-app/.env.example` to `samples/demo-app/.env` (git-ignored) and
+   fill in the values. The `local` profile imports it via `spring.config.import`,
+   so `./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'`
+   picks it up with nothing exported. It is Java-properties format
+   (`KEY=VALUE`, no `export`, no quotes) and is read only under the `local`
+   profile — never packaged into a jar.
+4. Register → verify → login, then on `/billing` use **"Subscribe with Checkout"**
+   for a real redirect to Stripe Checkout. Test card `4242 4242 4242 4242`, any
+   future expiry / CVC / postal code (SCA card: `4000 0025 0000 3155`).
+   `stripe listen` shows the events arriving; the app log shows the local rows
+   being synced and the normalized `PaySubscriptionEvent` firing; `/pay/admin`
+   then shows the customer, subscription, and MRR.
+
+**Two caveats for the real-Stripe path:**
+
+- The direct-SPI buttons ("Subscribe to Standard/Pro", "Swap to Pro") send the
+  placeholder ids `price_standard` / `price_pro` — compile-time constants in
+  `samples/demo-app/.../DemoBillingService.java` — which don't exist in your
+  account, so Stripe returns *"No such price"*. Edit those constants to your real
+  `price_…` ids to exercise the direct `subscribe` / `swapPlan` SPI. The
+  Checkout / Portal buttons are config-driven (`DEMO_PRICE_ID`) and need no code
+  change.
+- **"Manage billing (Portal)"** requires activating the Customer Portal once in the
+  test dashboard (Settings → Billing → Customer portal), or
+  `createBillingPortalSession` returns `400`.
+
+### Troubleshooting
+
+**`BeanCreationException` … `pay-dev.payspring.autoconfigure.PayProperties: Invocation of init method failed`**
+on startup — `PayProperties.validate()` is failing fast. `pay.stripe.enabled`
+defaults to `true`, so you started the sample without the `demo-fake` profile
+**and** without Stripe credentials on the process. Scroll up for the exact line:
+
+- `pay.stripe.api-key must be set …` → add `--spring.profiles.active=demo-fake`
+  for a credential-free run, or export `STRIPE_API_KEY` (see above).
+- `pay.stripe.webhook-secret must be set …` → export `STRIPE_WEBHOOK_SECRET`, or
+  add `pay.auto-webhook-endpoint=false` to run without the webhook endpoint.
+
+If you exported the variables but still hit this, the Gradle **daemon** was started
+before they were set — run `./gradlew --stop` and retry.
 
 ## Why split payments from auth
 
@@ -27,11 +146,13 @@ whatever your `User` PK is).
 
 ```
 pay-core                  <- interfaces + JPA entities, zero Spring Boot dependency
-  |
+  |                          PaymentProcessorRegistry, FakePaymentProcessor,
+  |                          webhook idempotency guard, state synchronizer
   +-- pay-stripe           <- StripeProcessor implements PaymentProcessor
-  |
-  +-- pay-autoconfigure    <- @AutoConfiguration, PayProperties, webhook controller
-        |
+  |                          (the only module that touches com.stripe.*)
+  +-- pay-mail             <- PayEmailSender + SMTP / logging impls + templates
+  +-- pay-autoconfigure    <- @AutoConfiguration, PayProperties, webhook controller,
+        |                      state-sync wiring, billing-email listeners, metrics
         +-- pay-starter    <- the POM apps actually depend on
 
 pay-auth                   <- PayUser entity, UserDetailsService, OAuth2UserService
@@ -39,6 +160,10 @@ pay-auth                   <- PayUser entity, UserDetailsService, OAuth2UserServ
   +-- pay-auth-autoconfigure  <- SecurityFilterChain defaults, registration endpoint,
                                  optional bridge bean that creates a PayCustomer
                                  on new-user registration if pay-core is present
+
+pay-admin                  <- server-rendered Thymeleaf admin UI + audit log
+  |
+  +-- pay-admin-autoconfigure <- mounts the UI, path-scoped SecurityFilterChain, opt-in
 ```
 
 ## Installation
@@ -73,7 +198,8 @@ Full consumer setup (including Maven) and the release process are in
 ```kotlin
 dependencies {
     implementation("dev.payspring:pay-starter:0.1.0")
-    implementation("dev.payspring:pay-auth-autoconfigure:0.1.0") // optional
+    implementation("dev.payspring:pay-auth-autoconfigure:0.1.0")  // optional
+    implementation("dev.payspring:pay-admin-autoconfigure:0.1.0") // optional
 }
 ```
 
@@ -86,6 +212,9 @@ pay:
     require-email-verification: true
 
 spring:
+  # migrations ship in-jar; the host app opts into each path it uses
+  flyway:
+    locations: classpath:db/migration/pay,classpath:db/migration/pay_auth,classpath:db/migration/pay_admin
   security:
     oauth2:
       client:
@@ -118,10 +247,16 @@ class BillingService {
 }
 ```
 
+Every mutating SPI call (`charge`, `subscribe`, `refund`, `swapPlan`, `resume`,
+`pause`, `createSetupIntent`, `createCheckoutSession`, …) upserts its entity through
+the `pay-core` repositories and hands back the managed instance — callers never
+`save()`.
+
 ## Reacting to webhooks
 
 Nothing to wire up -- `POST /pay/webhooks/stripe` is registered automatically,
-verifies the Stripe signature, and republishes a normalized event:
+verifies the Stripe signature against the raw request body, guards against replays,
+syncs the affected local rows, and republishes a normalized event:
 
 ```java
 @EventListener
@@ -132,30 +267,123 @@ void onSubscriptionCanceled(PaySubscriptionEvent event) {
 }
 ```
 
-## What's implemented in this MVP
+Listen on `PayChargeEvent`, `PaySubscriptionEvent`, `PayInvoiceEvent`,
+`PayPaymentMethodEvent`, or the catch-all `PayRawWebhookEvent`. A listener that
+throws is logged and the endpoint still returns `200`; only a verification/sync
+failure returns `500` so the provider retries.
 
-- [x] `PaymentProcessor` interface + `PayCustomer`/`PayCharge`/`PaySubscription` entities
-- [x] Stripe adapter: create customer, one-time charge, refund, subscribe, cancel, plan swap
-- [x] Signed webhook endpoint, normalized into `PayChargeEvent` / `PaySubscriptionEvent`
-- [x] Flyway migrations shipped in-jar, auto-discovered
-- [x] Password auth (`PayUser`, `UserDetailsService`, bcrypt, email verification)
-- [x] OAuth2 login (any provider Spring Security supports) auto-linked to `PayUser`
-- [x] Optional bridge: new user registration auto-creates a `PayCustomer`
+Point Stripe at the endpoint with the CLI while developing:
 
-## Deliberately out of scope for v0.1 (see roadmap)
+```bash
+stripe listen --forward-to localhost:8080/pay/webhooks/stripe
+```
 
-- Additional processors (Paddle, Braintree, PayPal)
-- Self-hosted OAuth2/OIDC **provider** (issuing tokens for your own API) --
-  v0.1 only covers OAuth2 **login** (consuming an external IdP). If you need to
+## Configuration reference
+
+All keys are optional unless noted; defaults shown.
+
+### `pay.*` (payments — `pay-autoconfigure`)
+
+| Key | Default | Notes |
+|---|---|---|
+| `pay.business-name` | — | shown in billing emails |
+| `pay.default-processor` | — | required only if more than one processor is registered |
+| `pay.auto-webhook-endpoint` | `true` | register `POST ${pay.webhook-path}/{processor}` |
+| `pay.webhook-path` | `/pay/webhooks` | base path of the webhook controller |
+| `pay.metrics.enabled` | `true` | Micrometer billing metrics when Micrometer is present |
+| `pay.stripe.enabled` | `true` | wire the Stripe processor when `pay-stripe` is on the classpath |
+| `pay.stripe.api-key` | — | **required** when `pay.stripe.enabled` (fails fast at startup otherwise) |
+| `pay.stripe.webhook-secret` | — | **required** when the webhook endpoint is enabled for Stripe |
+| `pay.stripe.connect-timeout` | `5s` | |
+| `pay.stripe.read-timeout` | `10s` | |
+| `pay.checkout.default-success-url` | — | fallback when a Checkout call passes none |
+| `pay.checkout.default-cancel-url` | — | |
+| `pay.checkout.default-portal-return-url` | — | |
+
+### `pay.auth.*` (auth — `pay-auth-autoconfigure`)
+
+| Key | Default | Notes |
+|---|---|---|
+| `pay.auth.auto-security-config` | `true` | set `false` to supply your own `SecurityFilterChain` |
+| `pay.auth.public-paths` | `/login/**, /oauth2/**, /error` | added to the built-in auth endpoints |
+| `pay.auth.require-email-verification` | `true` | block password login until verified |
+| `pay.auth.base-url` | `http://localhost:8080` | used to build email action links |
+| `pay.auth.min-password-length` | `12` | |
+| `pay.auth.post-verification-redirect` | `/` | |
+| `pay.auth.email-verification-token-ttl` | `24h` | |
+| `pay.auth.password-reset-token-ttl` | `30m` | |
+| `pay.auth.resend-cooldown` | `60s` | min gap between verification-email resends |
+| `pay.auth.lockout.max-attempts` | `5` | consecutive bad-credential failures before lock |
+| `pay.auth.lockout.lockout-duration` | `15m` | |
+
+### `pay.admin.*` (admin UI — `pay-admin-autoconfigure`)
+
+| Key | Default | Notes |
+|---|---|---|
+| `pay.admin.enabled` | `true` | master switch for the UI + its security chain |
+| `pay.admin.path` | `/pay/admin` | must start with `/`, must not end with one |
+| `pay.admin.required-authority` | `ROLE_PAY_ADMIN` | matched with or without the `ROLE_` prefix |
+| `pay.admin.read-only` | `false` | when true, mutating actions return `403` and their controls are hidden |
+| `pay.admin.page-size` | `25` | rows per list page (1–500) |
+
+### `pay.mail.*` (billing emails — `pay-mail` via `pay-autoconfigure`)
+
+| Key | Default | Notes |
+|---|---|---|
+| `pay.mail.enabled` | `true` | master kill switch for every billing email |
+| `pay.mail.from` | — | falls back to `spring.mail.username` |
+| `pay.mail.receipt.enabled` | `true` | |
+| `pay.mail.refund.enabled` | `true` | |
+| `pay.mail.payment-action-required.enabled` | `true` | |
+| `pay.mail.trial-will-end.enabled` | `true` | |
+| `pay.mail.renewal.enabled` | `false` | subscription-renewal notice, off by default |
+
+With no `spring.mail.host` configured, `pay-mail` uses a logging sender that writes
+each message to the application log — handy in development.
+
+## What's implemented in 0.1
+
+- [x] `PaymentProcessor` SPI + `PaymentProcessorRegistry` (keyed by `name()`)
+- [x] `PayCustomer` / `PayCharge` / `PaySubscription` / `PayPaymentMethod` / `PayPrice` entities
+- [x] Stripe adapter (injected `StripeClient`, no static `Stripe.apiKey`): create customer,
+      one-time charge, refund, subscribe, cancel, resume, pause, plan swap, setup intents
+- [x] Hosted **Stripe Checkout Session** + **Billing Portal** in the SPI
+- [x] Bundled `FakePaymentProcessor` (in `pay-core`) for tests and credential-free demos
+- [x] Signed webhook endpoint: raw-body verification, replay guard (`409`),
+      webhook → local-row sync, normalized `PayChargeEvent` / `PaySubscriptionEvent` /
+      `PayInvoiceEvent` / `PayPaymentMethodEvent` / `PayRawWebhookEvent`
+- [x] Toggleable billing emails (`pay.mail.*`): receipt, refund, payment-action-required,
+      trial-will-end, renewal; SMTP or logging sender
+- [x] Flyway migrations shipped in-jar (`db/migration/pay`, `pay_auth`, `pay_admin`)
+- [x] Password auth: `PayUser`, `UserDetailsService`, bcrypt, email verification,
+      password reset, account lockout
+- [x] OAuth2 login (Google / GitHub / any OIDC provider Spring Security supports),
+      auto-linked to a `PayUser`
+- [x] Optional bridge: new-user registration auto-creates a `PayCustomer`
+- [x] Server-rendered admin UI (`pay-admin`): customers, subscriptions, charges, MRR,
+      audit log; path-scoped security, opt-in, auth-mechanism agnostic
+- [x] Micrometer billing metrics + a Stripe health indicator
+- [x] GitHub Actions CI + tag-triggered publish to GitHub Packages
+
+## Deliberately out of scope for 0.1 (see roadmap)
+
+- Additional processors (Paddle, Braintree, PayPal) — the registry is designed for
+  them; only Stripe + Fake ship now
+- Self-hosted OAuth2/OIDC **provider** (issuing tokens for your own API) —
+  0.1 only covers OAuth2 **login** (consuming an external IdP). If you need to
   issue your own tokens, pair this with `spring-boot-starter-oauth2-resource-server`
   or Spring Authorization Server directly for now.
-- Admin UI, dunning/retry logic, usage-based billing, invoices/PDF receipts
+- PDF receipts / invoices, dunning &amp; retry logic, usage-based (metered) billing,
+  multi-currency conversion, Stripe Connect
 
 ## Building
 
 ```bash
-./gradlew build
+./gradlew build          # compile + test + coverage gate + assemble, every module
+./gradlew test           # tests only (integration tests need Docker)
+openspec validate --all --strict
 ```
 
-Requires JDK 21 and a Postgres instance for the Flyway migrations to apply
-(swap the `db/migration` SQL dialect if you're on a different database).
+Requires JDK 21 (a toolchain is auto-provisioned if none is on `PATH`). The
+autoconfigure / auth / admin integration tests need Docker for Testcontainers
+PostgreSQL; `pay-stripe` tests run offline against WireMock fixtures.
