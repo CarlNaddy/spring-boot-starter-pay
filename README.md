@@ -66,40 +66,37 @@ default automatically.
    stripe listen --forward-to localhost:8080/pay/webhooks/stripe
    # prints:  Ready! Your webhook signing secret is whsec_xxxx
    ```
-3. **Run the sample** with the keys in the environment (Postgres still required —
-   same `docker run … postgres:16` as above). The env vars must be set in the
-   **same shell** *before* `bootRun`, and the Gradle daemon restarted so the forked
-   JVM inherits them:
+3. **Put your keys in `samples/demo-app/.env`.** Copy the template and fill it in —
+   `.env` is git-ignored and is read only when the `local` profile is active:
 
-   PowerShell:
-   ```powershell
-   $env:STRIPE_API_KEY = "sk_test_xxxx"
-   $env:STRIPE_WEBHOOK_SECRET = "whsec_xxxx"   # from `stripe listen`
-   $env:DEMO_PRICE_ID = "price_xxxx"
-
-   ./gradlew --stop                            # so the new env is inherited
-   ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'
-   ```
-   bash / zsh:
    ```bash
-   export STRIPE_API_KEY=sk_test_xxxx
-   export STRIPE_WEBHOOK_SECRET=whsec_xxxx
-   export DEMO_PRICE_ID=price_xxxx
+   cp samples/demo-app/.env.example samples/demo-app/.env
+   ```
+   ```properties
+   # samples/demo-app/.env   (Java-properties format: KEY=VALUE, no export, no quotes)
+   STRIPE_API_KEY=sk_test_xxxx
+   STRIPE_WEBHOOK_SECRET=whsec_xxxx      # from `stripe listen`
+   DEMO_PRICE_ID=price_xxxx
+   ```
+   The `local` profile imports this file via `spring.config.import`, so
+   placeholders like `${STRIPE_API_KEY}` in `application.yml` resolve straight
+   from it — nothing needs to be exported.
 
-   ./gradlew --stop
+4. **Run the sample** (Postgres still required — same `docker run … postgres:16` as
+   above):
+
+   ```bash
    ./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'
    ```
-   (`local` only adds DEBUG logging; the default `application.yml` already enables
-   Stripe and reads those two variables.)
+   `local` pulls in the `.env` import plus DEBUG logging; the default
+   `application.yml` already enables Stripe.
 
-   **Or use a `.env` file** instead of exporting: copy
-   `samples/demo-app/.env.example` to `samples/demo-app/.env` (git-ignored) and
-   fill in the values. The `local` profile imports it via `spring.config.import`,
-   so `./gradlew :samples:demo-app:bootRun --args='--spring.profiles.active=local'`
-   picks it up with nothing exported. It is Java-properties format
-   (`KEY=VALUE`, no `export`, no quotes) and is read only under the `local`
-   profile — never packaged into a jar.
-4. Register → verify → login, then on `/billing` use **"Subscribe with Checkout"**
+   <sub>Rather use real environment variables than a file? Set them in the shell
+   first (`export FOO=bar` / `$env:FOO = "bar"`), then run `./gradlew --stop`
+   before `bootRun` so the forked JVM inherits them — a daemon started earlier
+   won't have them.</sub>
+
+5. Register → verify → login, then on `/billing` use **"Subscribe with Checkout"**
    for a real redirect to Stripe Checkout. Test card `4242 4242 4242 4242`, any
    future expiry / CVC / postal code (SCA card: `4000 0025 0000 3155`).
    `stripe listen` shows the events arriving; the app log shows the local rows
@@ -127,12 +124,18 @@ defaults to `true`, so you started the sample without the `demo-fake` profile
 **and** without Stripe credentials on the process. Scroll up for the exact line:
 
 - `pay.stripe.api-key must be set …` → add `--spring.profiles.active=demo-fake`
-  for a credential-free run, or export `STRIPE_API_KEY` (see above).
-- `pay.stripe.webhook-secret must be set …` → export `STRIPE_WEBHOOK_SECRET`, or
-  add `pay.auto-webhook-endpoint=false` to run without the webhook endpoint.
+  for a credential-free run, or set `STRIPE_API_KEY` in `samples/demo-app/.env`
+  (see above).
+- `pay.stripe.webhook-secret must be set …` → set `STRIPE_WEBHOOK_SECRET` in
+  `.env`, or add `pay.auto-webhook-endpoint=false` to run without the webhook
+  endpoint.
 
-If you exported the variables but still hit this, the Gradle **daemon** was started
-before they were set — run `./gradlew --stop` and retry.
+If the values are in `.env` but still not picked up: the `local` profile must be
+active (`--spring.profiles.active=local`), the file must sit in `samples/demo-app/`
+(the `bootRun` working directory), and each line must be plain `KEY=VALUE` with no
+`export` and no surrounding quotes. If you used real environment variables
+instead, run `./gradlew --stop` — a daemon started before they were set won't see
+them.
 
 ## Why split payments from auth
 
