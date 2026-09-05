@@ -28,7 +28,7 @@ val publishedModules = setOf(
 /** Modules with an enforced 80% line-coverage floor (SPEC §1.1). */
 val coverageGatedModules = setOf("pay-core", "pay-stripe", "pay-auth")
 
-val lombokVersion = "1.18.34"
+val lombokVersion = "1.18.48"
 
 subprojects {
     apply(plugin = "java-library")
