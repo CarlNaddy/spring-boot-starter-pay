@@ -28,7 +28,7 @@ dependencies {
     testImplementation("org.postgresql:postgresql")
     // Real PostgreSQL for the integration test, no Docker required: an in-process
     // server from a downloaded binary (cached under ~/.embedded-pg).
-    testImplementation(platform("io.zonky.test.postgres:embedded-postgres-binaries-bom:16.2.0"))
+    testImplementation(platform("io.zonky.test.postgres:embedded-postgres-binaries-bom:18.6.0"))
     testImplementation("io.zonky.test:embedded-postgres:2.0.7")
     testImplementation(libs.wiremock)
 }
