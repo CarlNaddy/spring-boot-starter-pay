@@ -29,5 +29,5 @@ dependencies {
     testImplementation("org.flywaydb:flyway-database-postgresql")
     testImplementation("org.postgresql:postgresql")
     testImplementation(platform("io.zonky.test.postgres:embedded-postgres-binaries-bom:16.2.0"))
-    testImplementation("io.zonky.test:embedded-postgres:2.0.7")
+    testImplementation("io.zonky.test:embedded-postgres:2.2.2")
 }
