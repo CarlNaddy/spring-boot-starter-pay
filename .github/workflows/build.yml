@@ -27,7 +27,7 @@ jobs:
           java-version: "21"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           # Publishes a Build Scan for every run (equivalent to `./gradlew build --scan`)
           # via Develocity injection; no plugin change to the build is required.
